@@ -268,6 +268,25 @@ models:
     id: inkling-small
     model: thinkingmachines/inkling-small
 
+  - name: Amazon Ergo
+    id: amazon-ergo
+    provider: openrouter
+    model: amazon/ergo-1.0
+    enabled: true
+    tool_choice: required
+    reasoning_enabled: true
+    extra:
+      provider:
+        only: [amazon-bedrock/global]
+        allow_fallbacks: false
+    setup_reason: >-
+      Pinned to Amazon Bedrock's global route, where the 2 December real-engine
+      smoke tests returned reasoning and accepted setup, blitz and reroll actions
+      with required tools. Other providers and the US route are excluded to
+      preserve the tested serving condition; fastest-host routing and slow-host
+      switching do not apply. Each case stopped at its first action, so this is
+      integration evidence, not a full-game reliability or tactical-quality claim.
+
   - name: Ripple-65B Preview
     id: ripple-65b-preview
     model: ricursiveai/ripple-65b-preview
