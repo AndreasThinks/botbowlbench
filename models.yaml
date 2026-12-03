@@ -227,6 +227,26 @@ models:
   - name: Flint
     model: recursive/flint-v1.0:free
 
+  - name: Flint 1.1
+    id: flint-1-1
+    provider: openrouter
+    model: recursive/flint-v1.1:free
+    enabled: true
+    tool_choice: required
+    reasoning_enabled: true
+    extra:
+      provider:
+        only: [recursive/bf16]
+        allow_fallbacks: false
+    setup_reason: >-
+      Pinned to Recursive's BF16 free route, where matched real-engine smoke tests
+      returned reasoning with required tools and accepted a setup formation. Other
+      routes are excluded to preserve the tested condition; fastest-host routing
+      and slow-host switching do not apply. Both tool-choice modes inspected state
+      without resolving ordinary play or reroll decisions within the small test's
+      reply/time allowances, so full-game reliability and playing strength remain
+      unproven. This is separate from the original Flint competitor and history.
+
   - name: Liquid LFM2.5-24B-A2B
     model: liquid/lfm-2.5-24b-a2b
 
