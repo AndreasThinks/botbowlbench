@@ -96,6 +96,25 @@ models:
     id: qwen4-max
     model: qwen/qwen4-max
 
+  - name: Qwen4 35B A3B
+    id: qwen4-35b-a3b
+    model: qwen/qwen4-35b-a3b
+    provider: openrouter
+    enabled: true
+    tool_choice: required
+    reasoning_enabled: true
+    extra:
+      provider:
+        only: [primeintellect/fp8]
+        allow_fallbacks: false
+    setup_reason: >-
+      Pinned to PrimeIntellect's standard FP8 route, where the 4 December real-engine
+      smoke test returned reasoning with required tools and accepted a legal setup
+      formation, player movement and a reroll decision. Flex and fast tiers and other
+      providers are excluded to preserve the tested condition; fastest-host routing
+      and slow-host switching do not apply. Each case stopped after its first accepted
+      action, so this is integration evidence, not full-game reliability or playing strength.
+
   - name: Claude Haiku 5.5
     model: anthropic/claude-haiku-5.5
     tool_choice: auto
