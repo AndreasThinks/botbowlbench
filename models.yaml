@@ -157,6 +157,23 @@ models:
   - name: DeepSeek V4.1 Flash
     model: deepseek/deepseek-v4.1-flash
 
+  - name: DeepSeek V4.1 Flash 1214
+    id: deepseek-v4-1-flash-1214
+    model: deepseek/deepseek-v4.1-flash-1214
+    extra:
+      provider:
+        only: [cloudflare]
+        allow_fallbacks: false
+    setup_reason: >-
+      Pinned to the Cloudflare standard route observed in a bounded, real-engine smoke
+      test (six calls; $0.015277764). The restored setup and turn fingerprints matched;
+      setup made three information calls without an action, and the turn's first reply
+      reached the 16384-token output limit without a tool call before a later get_state
+      and accepted move. Engine execution was confirmed, but interruption behaviour,
+      complete-game reliability, and playing strength were not tested. This monitored
+      placement is a smoke-level integration check, not full qualification. Shared
+      required tools, reasoning, streaming, and output limits remain unchanged.
+
   - name: Muse Wonder
     model: meta/muse-wonder
 
