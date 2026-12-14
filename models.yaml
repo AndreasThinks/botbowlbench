@@ -79,6 +79,18 @@ models:
     id: gemini-4-neon
     model: google/gemini-4-neon
     enabled: true
+    extra:
+      provider:
+        only: [google-vertex/global]
+        allow_fallbacks: false
+    setup_reason: >-
+      Pinned to Google Vertex's standard route because the prior Google AI Studio route
+      rejected requests regionally. A bounded two-call saved-position check on this exact
+      route returned HTTP 200 native-tool calls with valid schemas and preserved encrypted
+      reasoning details, but did not execute actions or establish gameplay reliability.
+      The pin preserves the tested provider and reasoning continuity; it also disables the
+      bench's dynamic slow-host skipping for this model. Existing tools and output limits
+      remain unchanged.
 
   - name: DeepSeek V3.2
     model: deepseek/deepseek-v3.2
