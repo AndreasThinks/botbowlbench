@@ -130,6 +130,11 @@ models:
     model: openai/gpt-6.2-sol
     enabled: true
 
+  - name: GPT-6.3 Astra
+    id: gpt-6-3-astra
+    model: openai/gpt-6.3-astra
+    enabled: true
+
   - name: Claude Opus 5.5
     model: anthropic/claude-opus-5.5
     tool_choice: auto
