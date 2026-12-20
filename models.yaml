@@ -232,6 +232,26 @@ models:
   - name: Muse Glimmer 30B
     model: meta/muse-glimmer-30b
 
+  - name: Muse Glimmer 1.5
+    id: muse-glimmer-1-5
+    provider: openrouter
+    model: meta/muse-glimmer-1.5
+    enabled: true
+    tool_choice: auto
+    reasoning_enabled: true
+    extra:
+      provider:
+        only: [deepinfra/fp4]
+        allow_fallbacks: false
+    setup_reason: >-
+      DeepInfra FP4 advertises native tools with auto, but not required tool choice. A bounded test on
+      20 December with the real bench tools and reasoning enabled returned readable reasoning and a
+      setup action the engine accepted. Pinning this exact route with fallbacks off preserves that
+      tested condition rather than selecting another host or serving tier. The probe establishes
+      initial tool integration, not full-game reliability or tactical strength; an earlier request
+      was rate-limited upstream. Shared fastest-host routing and slow-host skipping do not apply
+      to this pinned entry.
+
   - name: Reflection Beam 1.0
     model: reflection/beam-1.0-501b-a23b
 
