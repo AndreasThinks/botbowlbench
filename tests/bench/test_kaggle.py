@@ -68,6 +68,8 @@ def test_conversation_is_sent_as_text():
     ('Go.\n{"tool": "move", "arguments": {"x": 1}}', "Go.", [("move", {"x": 1})]),
     ('```json\n{"tool": "end_turn", "arguments": {"plan": "a {b} c"}}\n```', "", [("end_turn", {"plan": "a {b} c"})]),
     ('{"tool": "block"} then {"tool": "pass_ball", "arguments": {}}', "then", [("block", {}), ("pass_ball", {})]),
+    ('Done. {"tool": "end_turn", "arguments": {"plan": "x"}\n</br>', "Done. </br>", [("end_turn", {"plan": "x"})]),
+    ('{"tool": "end_turn", "arguments": {"plan": "x"}', "", [("end_turn", {"plan": "x"})]),
     ("I would {move} there", "I would {move} there", []),
     ('{"tool": "move", "arguments": {"x": ', '{"tool": "move", "arguments": {"x":', [])])
 def test_text_calls(text, content, expected):

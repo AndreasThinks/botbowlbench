@@ -12,8 +12,9 @@ kaggle benchmarks tasks run bot-bowl-vs-house-model -m <model> --wait
 ```
 
 - Every push plays the task once with Kaggle's default model (Gemini 3.8 Flash in December 2026), so it uses quota.
-- Measured there: one short game took Gemini 3.8 Flash 20 minutes and $0.58 against the scripted bot. The house model's
-  calls come on top, from the same quota. The free quota is $10 a day and $100 a month.
+- Measured 2026-12-22, two short games (as many turns as one full game) against GPT-6.2 Sol, house model included:
+  Gemini 3.8 Flash $1.61 and 48 minutes, Claude Haiku 5.5 $0.69 and 19 minutes. The house model is about $0.60 of
+  each. The free quota is $10 a day and $100 a month.
 - The "Kaggle benchmark task" GitHub Actions workflow runs the same commands with the `KAGGLE_API_TOKEN` secret.
 - `kaggle benchmarks tasks publish` makes the task public, and its notebook too by default.
 - `REF` in the task file picks the version of this repo. Pin it to a commit before publishing.

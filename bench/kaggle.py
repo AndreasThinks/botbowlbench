@@ -81,8 +81,13 @@ def parse_text_calls(text: str) -> Tuple[str, List[ToolCall]]:
         end = i + 1
         try:
             obj, end = decoder.raw_decode(text, i)
-        except ValueError:
+        except json.JSONDecodeError as e:
             obj = None
+            if text.startswith('{"tool"', i):
+                try:    # models sometimes leave out the call's last brace: accept it when that is all that is wrong
+                    obj, end = json.loads(text[i:e.pos].rstrip() + "}"), e.pos
+                except ValueError:
+                    pass
         if isinstance(obj, dict) and isinstance(obj.get("tool"), str):
             args = obj.get("arguments") or {}
             ok = isinstance(args, dict)
