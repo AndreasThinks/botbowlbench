@@ -62,6 +62,9 @@
 <script>
 const { h, api, fmt } = BB;
 const MATCH_ID = {{ match_id|tojson }};
+// a Kaggle benchmark game (/kaggle/<id>) is a finished replay served from its own API, with no model pages
+const KAGGLE = {{ (kaggle or false)|tojson }};
+const API = {{ (api_base or "/api/matches/" ~ match_id)|tojson }};
 let match = null, events = [], lastId = 0, boardMode = null;
 const FRAME_SPEED_DEFAULT = 2;
 
@@ -70,9 +73,10 @@ const names = () => ({ home: match ? match.home_name : "Home", away: match ? mat
 // one stadium component draws the board for both live games and replays
 const stadium = BBBoard.create(document.getElementById("stadium"), {
   names: () => ({
-    home: h("a", { href: `/models/${match.home_model}` }, match.home_name),
-    away: h("a", { href: `/models/${match.away_model}` }, match.away_name),
+    home: KAGGLE ? match.home_name : h("a", { href: `/models/${match.home_model}` }, match.home_name),
+    away: KAGGLE ? match.away_name : h("a", { href: `/models/${match.away_model}` }, match.away_name),
   }),
+  frameUrl: (id, i) => `${API}/frames/${i}`,
   onLog: () => toLatest(),
   badge: () => boardMode === "live" ? h("span", { class: "badge live" }, "● LIVE")
     : boardMode === "replay" ? h("span", { class: "badge" }, "REPLAY") : null,
@@ -110,7 +114,7 @@ function turnLabel(p) {
 }
 
 function initReplay() {
-  api(`/api/matches/${MATCH_ID}/timeline`).then((tl) => {
+  api(`${API}/timeline`).then((tl) => {
     if (!tl.frames) return;
     R.active = true; R.points = tl.points;
     const last = R.points.length - 1;
@@ -255,6 +259,7 @@ document.addEventListener("keydown", (e) => {
 function renderCrumb() {
   const crumb = document.getElementById("crumb"); crumb.innerHTML = "";
   if (match.tournament) crumb.append(h("a", { href: `/tournaments/${match.tournament.id}` }, match.tournament.name));
+  if (KAGGLE) crumb.append(h("a", { href: "/kaggle" }, "Kaggle benchmark"), h("span", { class: "badge", role: "note", style: { marginLeft: "6px" }, title: "Played on Kaggle, not counted in this site's ratings" }, "Not rated here"));
   crumb.append(` · ${match.away_name} (away) vs ${match.home_name} (home)`);
   const spoiler = R.active && R.hide && R.idx < R.points.length - 1;
   if (match.status === "completed" && !spoiler) crumb.append(" · ", h("b", {}, finalText().replace("Full time · ", "")));
@@ -264,8 +269,9 @@ function renderCrumb() {
   if (match.error) crumb.append(h("span", { style: { color: "var(--critical)" } }, ` · error: ${match.error}`));
   if (match.meta && match.meta.archive) crumb.append(h("span", { class: "badge", role: "note" }, `Excluded from ratings: ${match.meta.archive.reason}`));
   const links = document.getElementById("links"); links.innerHTML = "";
-  if (match.has_transcript) links.append(h("a", { href: `/api/matches/${MATCH_ID}/transcript` }, "Transcript"));
-  links.append(h("a", { href: "/matches" }, "All matches"));
+  if (match.has_transcript) links.append(h("a", { href: `${API}/transcript` }, "Transcript"));
+  if (KAGGLE) links.append(h("a", { href: `${API}/replay.zip` }, "Replay file"), h("a", { href: "/kaggle" }, "All Kaggle games"));
+  else links.append(h("a", { href: "/matches" }, "All matches"));
 }
 
 function renderHeader() {
@@ -539,12 +545,12 @@ function renderStats() {
     if (n) ml.append(h("span", { class: "badge", style: { marginLeft: "6px" }, title: "The model's provider failed, so the default policy made these decisions. Admissibility is unchanged; see About, health checks." },
       `${match[side + "_name"]}: ${n} decisions played by the fallback after provider errors`));
   }
-  if (match.has_transcript) ml.append(" · ", h("a", { href: `/api/matches/${MATCH_ID}/transcript` }, "download full transcript (.jsonl.gz)"));
+  if (match.has_transcript) ml.append(" · ", h("a", { href: `${API}/transcript` }, "download full transcript (.jsonl.gz)"));
 }
 
 const EVENT_PAGE = 1000;   // the events API returns at most this many per call
 function fetchEvents() {
-  return api(`/api/matches/${MATCH_ID}/events?after=${lastId}`).then((ev) => {
+  return api(`${API}/events?after=${lastId}`).then((ev) => {
     if (!ev.length) return;
     events.push(...ev); lastId = ev[ev.length - 1].id;
     if (ev.length >= EVENT_PAGE) return fetchEvents();
@@ -553,7 +559,7 @@ function fetchEvents() {
 
 function poll() {
   const before = events.length;
-  return Promise.all([api(`/api/matches/${MATCH_ID}`), fetchEvents()]).then(([m]) => {
+  return Promise.all([api(`${API}`), fetchEvents()]).then(([m]) => {
     const wasRunning = match && match.status === "running";
     const justEnded = wasRunning && (m.status === "completed" || m.status === "error");
     // the replay opens parked on the final whistle, not rewound to the kick-off

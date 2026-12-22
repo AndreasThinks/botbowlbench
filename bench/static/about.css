@@ -261,3 +261,8 @@
 }
 @media (prefers-reduced-motion: reduce) { .about * { transition: none !important; } }
 .ab-exc-why { display: block; max-width: 80ch; color: var(--text-secondary); margin: 2px 0 8px; }
+
+/* Kaggle benchmark note, under the ratings */
+.about .ab-kaggle { scroll-margin-top: 120px; margin-top: 22px; padding: 14px 16px; border: 1px solid var(--border); border-left: 3px solid var(--accent, currentColor); }
+.about .ab-kaggle h3 { font: 500 .76rem var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); margin: 0 0 4px; }
+.about .ab-kaggle p { margin: 0; font-size: .9rem; }

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Kaggle benchmark · BotBowl Bench{% endblock %}
+{% block content %}
+<h1>Kaggle benchmark</h1>
+<p class="secondary">The same game and harness as this site, run as a <b>Kaggle Community Benchmark</b>{% if kaggle_url %}
+  (<a href="{{ kaggle_url }}">see it on Kaggle</a>){% endif %}, so models can be compared on Kaggle's leaderboard
+  too. Open any game below to replay it on the board, with both models' reasoning and the play-by-play in sync.</p>
+<div class="kg-facts">
+  <div><h3>Who plays whom</h3><p>Models play each other, as on this site. The first few all meet, home and away. Each model added later plays a handful of opponents spread from the top to the bottom of the table, so the cost doesn't grow with the pool.</p></div>
+  <div><h3>The score</h3><p>A rating on the Elo scale with a 95% range, fitted from all Kaggle games at once, as on this site.<span id="length"></span> Kaggle shows a model's rating from its last run, so it can differ slightly from the one here.</p></div>
+  <div><h3>Which models</h3><p>We choose which models run, and Kaggle serves them through its own API. A model appears here once its Kaggle run finishes and its games are uploaded. Games aren't shown live.</p></div>
+  <div><h3>A separate pool</h3><p>These ratings never mix with this site's leaderboard, and the two can't be compared: the games are shorter and Kaggle serves the models. <a href="/about#kaggle">More on About</a>.</p></div>
+</div>
+<div class="card section">
+  <h2>Ratings</h2>
+  <div class="table-wrap"><table id="models">
+    <thead><tr><th class="num">#</th><th>Model</th><th class="num">Rating</th><th class="num">95% range</th><th class="num">Games</th><th class="num">W–D–L</th><th class="num">Cost / game</th></tr></thead>
+    <tbody><tr><td colspan="7" class="empty">Loading…</td></tr></tbody>
+  </table></div>
+</div>
+<div class="card section">
+  <h2>Games</h2>
+  <div class="table-wrap"><table id="games">
+    <thead><tr><th>Played</th><th class="num">Away</th><th class="num">Score</th><th>Home</th><th class="num">Length</th><th></th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const { h, api, fmt } = BB;
+const when = (t) => { const d = t ? new Date(t * 1000) : null;
+  return d ? d.toLocaleDateString() + " " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "–"; };
+
+Promise.all([api("/api/kaggle/ratings"), api("/api/kaggle/games")]).then(([rt, { games }]) => {
+  const mt = document.querySelector("#models tbody"), gt = document.querySelector("#games tbody");
+  mt.innerHTML = "";
+  if (rt.turns_per_half) document.getElementById("length").textContent = ` Games are ${rt.turns_per_half} turns per half (a full game has 8).`;
+  if (!rt.models.length) mt.append(h("tr", {}, h("td", { colspan: 7, class: "empty" }, "No rated Kaggle games yet.")));
+  rt.models.forEach((r, i) => mt.append(h("tr", {},
+    h("td", { class: "num muted" }, i + 1),
+    h("td", {}, h("b", {}, r.name)),
+    h("td", { class: "num", style: { fontWeight: 700 } }, fmt.num(r.elo)),
+    h("td", { class: "num muted" }, `${fmt.num(r.lo)} – ${fmt.num(r.hi)}`),
+    h("td", { class: "num" }, r.played),
+    h("td", { class: "num" }, `${r.wins}–${r.draws}–${r.losses}`),
+    h("td", { class: "num muted" }, fmt.usd(r.played ? r.cost / r.played : null)))));
+  if (!games.length) { gt.append(h("tr", {}, h("td", { colspan: 6, class: "empty" }, "Nothing to replay yet. Games appear here after a Kaggle run."))); return; }
+  games.forEach((g) => {
+    const won = (side) => (g.winner === side ? { fontWeight: 700 } : {});
+    gt.append(h("tr", {},
+      h("td", { class: "muted" }, when(g.finished_at)),
+      h("td", { class: "num", style: won("away") }, g.away_name),
+      h("td", { class: "num", style: { textAlign: "center", fontWeight: 700 } }, `${g.away_score} – ${g.home_score}`),
+      h("td", { style: won("home") }, g.home_name),
+      h("td", { class: "num muted" }, fmt.dur(g.duration)),
+      h("td", {}, h("a", { class: "btn primary", href: `/kaggle/${encodeURIComponent(g.id)}`, style: { textDecoration: "none" } }, "▶ Watch"))));
+  });
+});
+</script>
+{% endblock %}

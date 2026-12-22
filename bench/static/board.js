@@ -1000,7 +1000,7 @@ const BBBoard = (() => {
     const cache = new Map();
     let wanted = null, shown = null;
     const fetchFrame = (matchId, i) => {
-      if (!cache.has(i)) cache.set(i, fetch(`/api/matches/${matchId}/frames/${i}`).then((r) => r.json()));
+      if (!cache.has(i)) cache.set(i, fetch(opts.frameUrl ? opts.frameUrl(matchId, i) : `/api/matches/${matchId}/frames/${i}`).then((r) => r.json()));
       return cache.get(i);
     };
     function frame(matchId, i, total, speed) {

@@ -12,7 +12,7 @@ import time
 from flask import (Flask, Response, abort, jsonify, render_template, request, send_file, send_from_directory,
                    stream_with_context)
 
-from bench import config, db, export, model_info, ratings, repairs, version
+from bench import config, db, export, kaggle_store, model_info, ratings, repairs, version
 from bench import health as tripwire
 from bench.scheduler import get_bench
 from bench.storage import frame_json, load_frames, load_timeline
@@ -639,6 +639,125 @@ def create_app(start_scheduler: bool = True) -> Flask:
         if not bench.release_hold(model_id, released_by="admin", note=note):
             return jsonify({"error": "no active hold"}), 404
         return jsonify({"released": True})
+
+    # ---- Kaggle benchmark games (bench/kaggle_store.py: files only, never in ratings or the archive) ----------
+    @app.route("/kaggle")
+    def kaggle_page():
+        # the public Kaggle benchmark page, once there is one
+        return render_template("kaggle.html", page="kaggle", kaggle_url=os.environ.get("KAGGLE_BENCHMARK_URL"))
+
+    @app.route("/kaggle/<game_id>")
+    def kaggle_game_page(game_id):
+        if kaggle_store.get_summary(game_id) is None:
+            abort(404)
+        return render_template("match.html", page="kaggle", match_id=game_id,
+                               api_base=f"/api/kaggle/games/{game_id}", kaggle=True)
+
+    def kaggle_game(game_id):
+        g = kaggle_store.load(game_id)
+        if g is None:
+            abort(404)
+        return g
+
+    @app.route("/api/kaggle/games")
+    def api_kaggle_games():
+        """Kaggle games, newest first. Unscored games (admissible false) only with all=1."""
+        games = kaggle_store.list_games()
+        if request.args.get("all") not in ("1", "true"):
+            games = [g for g in games if g.get("admissible")]
+        return jsonify({"games": games})
+
+    @app.route("/api/kaggle/ratings")
+    def api_kaggle_ratings():
+        """The Kaggle pool's ratings, as the Kaggle task computes them (kaggle_task/results.jsonl and
+        bench/kaggle_pool.py), so the page agrees with Kaggle. A separate pool: never mixed with this site's ratings."""
+        try:
+            from bench import kaggle_pool
+        except ImportError:
+            return jsonify({"models": [], "turns_per_half": None})
+        tph = request.args.get("turns_per_half", 4, type=int)
+        results = kaggle_pool.load(turns_per_half=tph)
+        rows = kaggle_pool.table(results) if results else []
+        names = {}
+        for g in kaggle_store.list_games():
+            for s in ("home", "away"):
+                names.setdefault(g[f"{s}_key"], g[f"{s}_model"] or g[f"{s}_name"])   # Kaggle's id
+        for r in rows:
+            r["name"] = names.get(r["model"], r["model"])
+            r["cost"] = round(sum(x[f"{s}_cost"] for x in results for s in ("home", "away")
+                                  if x[f"{s}_model"] == r["model"]), 4)
+        return jsonify({"models": rows, "turns_per_half": tph, "games": len(results)})
+
+    @app.route("/api/kaggle/games/<game_id>")
+    def api_kaggle_game(game_id):
+        g = kaggle_game(game_id)
+        m, s = g["match"], kaggle_store.get_summary(game_id) or {}
+        out = {k: m.get(k) for k in ("home_name", "away_name", "home_model", "away_model", "home_score",
+                                     "away_score", "winner", "duration", "error", "home_stats", "away_stats",
+                                     "meta", "started_at", "finished_at")}
+        out.update({"id": game_id, "status": "completed", "frames": len(g["frames"]), "tournament": None,
+                    "has_transcript": g["has_transcript"], "kaggle": s})
+        return jsonify(out)
+
+    @app.route("/api/kaggle/games/<game_id>/events")
+    def api_kaggle_events(game_id):
+        after = request.args.get("after", 0, type=int)
+        return jsonify([e for e in kaggle_game(game_id)["events"] if e["id"] > after][:1000])
+
+    @app.route("/api/kaggle/games/<game_id>/timeline")
+    def api_kaggle_timeline(game_id):
+        points = [dict(p, i=i) for i, p in enumerate(kaggle_game(game_id)["timeline"])]
+        return jsonify({"live": False, "frames": len(points), "points": points})
+
+    @app.route("/api/kaggle/games/<game_id>/frames/<int:idx>")
+    def api_kaggle_frame(game_id, idx):
+        frames = kaggle_game(game_id)["frames"]
+        if not 0 <= idx < len(frames):
+            abort(404)
+        headers = {"Cache-Control": "public, max-age=86400", "Vary": "Accept-Encoding"}
+        if "deflate" in request.headers.get("Accept-Encoding", ""):
+            headers["Content-Encoding"] = "deflate"
+            return Response(frames[idx], mimetype="application/json", headers=headers)
+        return Response(frame_json(frames[idx]), mimetype="application/json", headers=headers)
+
+    @app.route("/api/kaggle/games/<game_id>/transcript")
+    def api_kaggle_transcript(game_id):
+        body = kaggle_store.transcript(game_id)
+        if body is None:
+            abort(404)
+        return Response(body, mimetype="application/gzip", headers={
+            "Content-Disposition": f"attachment; filename=botbowlbench-{game_id}.jsonl.gz"})
+
+    @app.route("/api/kaggle/games/<game_id>/replay.zip")
+    def api_kaggle_zip(game_id):
+        kaggle_game(game_id)
+        return send_file(kaggle_store.zip_path(game_id), mimetype="application/zip", as_attachment=True,
+                         download_name=f"{game_id}.zip")
+
+    @app.route("/api/admin/kaggle/replays", methods=["POST"])
+    def api_admin_kaggle_import():
+        """Import replay zips from a Kaggle run: the zip as the body, or several as multipart files.
+        Optional query params ``task`` and ``run`` (the Kaggle task and run id) are kept with each game."""
+        require_admin()
+        extra = {k: request.args.get(k) for k in ("task", "run") if request.args.get(k)}
+        uploads = [(f.filename, f.read()) for fs in request.files.listvalues() for f in fs]
+        uploads = uploads or [("body", request.get_data())]
+        imported, errors = [], []
+        for name, data in uploads:
+            try:
+                imported.append(kaggle_store.import_replay(data, extra)["id"])
+            except kaggle_store.ReplayError as e:
+                errors.append({"file": name, "error": str(e)})
+        return jsonify({"imported": imported, "errors": errors}), 200 if imported or not errors else 400
+
+    @app.route("/api/admin/kaggle/games/<game_id>", methods=["DELETE"])
+    def api_admin_kaggle_delete(game_id):
+        require_admin()
+        try:
+            found = kaggle_store.delete(game_id)
+        except KeyError:
+            abort(404)
+        return jsonify({"deleted": found}), 200 if found else 404
 
     @app.after_request
     def no_cache_api(resp):

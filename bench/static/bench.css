@@ -845,3 +845,11 @@ table.htable td, table.htable th { padding: 5px 8px; }
 .skip-link { position: absolute; left: -9999px; top: 8px; z-index: 50; background: var(--ink); color: var(--ink-text); padding: 8px 12px; font: .85rem var(--mono); }
 .skip-link:focus { left: 8px; }
 main:focus { outline: none; }
+
+/* Kaggle page: four short facts above the tables */
+.kg-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 18px 0 8px; border-top: 1px solid var(--border); }
+.kg-facts div { padding: 12px 16px 12px 0; border-bottom: 1px solid var(--border); }
+.kg-facts h3 { font: 500 .76rem var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); margin: 0 0 4px; }
+.kg-facts p { margin: 0; font-size: .9rem; }
+@media (max-width: 900px) { .kg-facts { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .kg-facts { grid-template-columns: 1fr; } }
