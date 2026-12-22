@@ -11,8 +11,8 @@ kaggle benchmarks tasks models         # model names
 kaggle benchmarks tasks run bot-bowl-vs-scripted-bot -m <model> --wait
 ```
 
-- Pushing runs the notebook once with Kaggle's default model, so it already uses some quota.
-- A task stays private until `kaggle benchmarks tasks publish`, which also makes the notebook public.
+- Pushing probably runs the notebook once with Kaggle's default model, which would use some quota (not confirmed yet).
+- `kaggle benchmarks tasks publish` makes the task public, and its notebook too by default.
 - `REF` in the task file picks the version of this repo. Pin it to a commit before publishing.
 - Defaults: 2 games (one seed, home and away) of 2 x 4 turns. That is enough to test the setup, not to rank models:
   raise `GAMES` for that. `BOTBOWL_GAMES` and `BOTBOWL_TURNS` override them for local runs.
