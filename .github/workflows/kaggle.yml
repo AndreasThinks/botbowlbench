@@ -15,6 +15,9 @@ on:
       models:
         description: Models to run, separated by spaces (empty = none)
         default: ""
+  push:    # temporary, on this branch only: the first round's runs
+    branches: [claude/project-thread-xko0hi]
+    paths: [.github/workflows/kaggle.yml]
 
 permissions:
   contents: read
@@ -23,7 +26,7 @@ concurrency: kaggle
 
 env:
   TASK: bot-bowl-league
-  MODELS: ${{ inputs.models }}
+  MODELS: ${{ github.event_name == 'push' && 'gpt-6-luna claude-haiku-5-5 gpt-oss-120b' || inputs.models }}
 
 jobs:
   kaggle:
