@@ -41,7 +41,7 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install -r requirements-bench.txt pytest ruff
+        pip install -r requirements-bench.txt pytest ruff openai
         cythonize -i -3 botbowl/core/pathfinding/cython_pathfinding.pyx
     - name: Lint bench
       run: ruff check bench tests/bench
