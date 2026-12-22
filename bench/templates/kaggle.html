@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Kaggle benchmark · BotBowl Bench{% endblock %}
+{% block content %}
+<h1>Kaggle benchmark</h1>
+<p class="secondary">Games from our <b>Kaggle Community Benchmark</b>{% if kaggle_url %} (<a href="{{ kaggle_url }}">on Kaggle</a>){% endif %}.
+  Each model plays short games against the same fixed opponent, on the same seeds, once at home and once away.
+  Kaggle scores a model by touchdowns scored minus conceded, per game. Open a game to replay it on the board, with the
+  models' reasoning and the play-by-play in sync.</p>
+<p class="secondary"><b>Not part of this site's ratings.</b> These games are shorter, have a single opponent, and Kaggle
+  chooses how the models are served, so they are listed here only and never count on the leaderboard. Replays appear
+  after a Kaggle run finishes; they aren't shown live.</p>
+<div class="card section">
+  <h2>Models</h2>
+  <div class="table-wrap"><table id="models">
+    <thead><tr><th>Model</th><th>Opponent</th><th class="num">Games</th><th class="num">W–D–L</th><th class="num">TD margin / game</th><th class="num">Cost / game</th></tr></thead>
+    <tbody><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
+  </table></div>
+</div>
+<div class="card section">
+  <h2>Games</h2>
+  <div class="table-wrap"><table id="games">
+    <thead><tr><th>Played</th><th class="num">Away</th><th class="num">Score</th><th>Home</th><th class="num">Margin</th><th class="num">Length</th><th></th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const { h, api, fmt } = BB;
+const signed = (v, d = 0) => (v == null ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + fmt.num(Math.abs(v), d));
+const when = (t) => { const d = t ? new Date(t * 1000) : null;
+  return d ? d.toLocaleDateString() + " " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "–"; };
+const sideName = (g, side) => side === g.side ? h("b", {}, g[side + "_name"]) : g[side + "_name"];
+
+function modelRows(games) {
+  // one row per benchmarked model and opponent (changing the house model starts a separate table on Kaggle)
+  const by = new Map();
+  for (const g of games) {
+    if (!g.side) continue;
+    const key = `${g.model} | ${g.opponent}`;
+    if (!by.has(key)) by.set(key, { name: g.model_name || g.model, model: g.model, opponent: g.opponent, n: 0, w: 0, d: 0, l: 0, margin: 0, cost: 0 });
+    const r = by.get(key);
+    r.n++; r.margin += g.margin; r.cost += g.cost || 0;
+    g.margin > 0 ? r.w++ : g.margin < 0 ? r.l++ : r.d++;
+  }
+  return [...by.values()].sort((a, b) => b.margin / b.n - a.margin / a.n || b.n - a.n);
+}
+
+api("/api/kaggle/games").then(({ games }) => {
+  const mt = document.querySelector("#models tbody"), gt = document.querySelector("#games tbody");
+  mt.innerHTML = "";
+  if (!games.length) {
+    mt.append(h("tr", {}, h("td", { colspan: 6, class: "empty" }, "No Kaggle games yet. They appear here after the first benchmark run.")));
+    gt.append(h("tr", {}, h("td", { colspan: 7, class: "empty" }, "Nothing to replay yet.")));
+    return;
+  }
+  modelRows(games).forEach((r) => mt.append(h("tr", {},
+    h("td", {}, h("b", {}, r.name), r.name !== r.model ? h("div", { class: "muted", style: { fontSize: ".8rem" } }, r.model) : null),
+    h("td", { class: "secondary" }, r.opponent),
+    h("td", { class: "num" }, r.n),
+    h("td", { class: "num" }, `${r.w}–${r.d}–${r.l}`),
+    h("td", { class: "num", style: { fontWeight: 700 } }, signed(r.margin / r.n, 2)),
+    h("td", { class: "num muted" }, fmt.usd(r.cost / r.n)))));
+  games.forEach((g) => {
+    const won = (side) => (g.winner === side ? { fontWeight: 700 } : {});
+    gt.append(h("tr", {},
+      h("td", { class: "muted" }, when(g.finished_at)),
+      h("td", { class: "num", style: won("away") }, sideName(g, "away")),
+      h("td", { class: "num", style: { textAlign: "center", fontWeight: 700 } }, `${g.away_score} – ${g.home_score}`),
+      h("td", { style: won("home") }, sideName(g, "home")),
+      h("td", { class: "num", title: g.model_name ? `For ${g.model_name}` : "" }, signed(g.margin)),
+      h("td", { class: "num muted" }, fmt.dur(g.duration)),
+      h("td", {}, h("a", { class: "btn primary", href: `/kaggle/${encodeURIComponent(g.id)}`, style: { textDecoration: "none" } }, "▶ Watch"))));
+  });
+});
+</script>
+{% endblock %}

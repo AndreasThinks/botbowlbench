@@ -6,6 +6,7 @@ Command line entry point.
     python -m bench play <home> <away>    # play one match in the terminal (no DB), e.g. to test a model
     python -m bench models                # list configured models
     python -m bench export ./dataset      # dump matches, events and transcripts for offline analysis
+    python -m bench kaggle-import out/ --url https://<site>   # post Kaggle replay zips to the site (ADMIN_TOKEN)
 """
 import argparse
 import json
@@ -71,6 +72,54 @@ def cmd_play(args):
     print(json.dumps({k: v for k, v in result.items() if k != "messages"}, indent=2, default=str))
 
 
+def kaggle_replays(paths):
+    """(zip path, {"task", "run"}) for every replay zip under ``paths``. A folder from ``kaggle benchmarks tasks
+    download`` is laid out <task>/<version>/<model>/<run id>/..., which gives the task and run of each game."""
+    for root in paths:
+        if os.path.isfile(root):
+            yield root, {}
+            continue
+        for d, _, files in sorted(os.walk(root)):
+            for name in sorted(files):
+                if name.endswith(".zip") and os.path.basename(d) == "replays":   # where the task saves them
+                    path = os.path.join(d, name)
+                    parts = os.path.relpath(path, root).split(os.sep)
+                    yield path, ({"task": parts[0], "run": parts[3]} if len(parts) >= 5 else {})
+
+
+def cmd_kaggle_import(args):
+    found = list(kaggle_replays(args.paths))
+    if not found:
+        sys.exit("No replay zips found.")
+    failed = 0
+    for path, extra in found:
+        if args.task:
+            extra["task"] = args.task
+        with open(path, "rb") as f:
+            data = f.read()
+        if args.url:
+            import requests
+            token = os.environ.get("ADMIN_TOKEN")
+            if not token:
+                sys.exit("ADMIN_TOKEN is not set")
+            r = requests.post(args.url.rstrip("/") + "/api/admin/kaggle/replays", params=extra, data=data,
+                              headers={"Authorization": f"Bearer {token}", "Content-Type": "application/zip"},
+                              timeout=120)
+            body = r.json() if r.headers.get("Content-Type", "").startswith("application/json") else {}
+            ok = r.ok and body.get("imported")
+            detail = body.get("imported") or body.get("errors") or f"HTTP {r.status_code}"
+        else:   # straight into this machine's data directory
+            from bench import kaggle_store
+            try:
+                ok, detail = True, kaggle_store.import_replay(data, extra)["id"]
+            except kaggle_store.ReplayError as e:
+                ok, detail = False, str(e)
+        failed += not ok
+        print(f"{'imported' if ok else 'FAILED  '} {path}: {detail}", flush=True)
+    if failed:
+        sys.exit(f"{failed} of {len(found)} replays failed")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="python -m bench")
     sub = p.add_subparsers(dest="cmd")
@@ -91,6 +140,11 @@ def main(argv=None):
     pl.add_argument("away")
     pl.add_argument("-v", "--verbose", action="store_true")
     pl.set_defaults(run=cmd_play)
+    k = sub.add_parser("kaggle-import", help="import replay zips from Kaggle benchmark runs (files or folders)")
+    k.add_argument("paths", nargs="+")
+    k.add_argument("--url", help="the site to post them to (needs ADMIN_TOKEN); without it, the local data dir")
+    k.add_argument("--task", help="Kaggle task name, when the folder layout doesn't give it")
+    k.set_defaults(run=cmd_kaggle_import)
     args = p.parse_args(argv)
     if args.cmd is None:   # no subcommand: serve
         args = p.parse_args(["serve"])
