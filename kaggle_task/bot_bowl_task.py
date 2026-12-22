@@ -58,7 +58,7 @@ def bot_bowl_vs_scripted_bot(llm) -> float:
 
 
 # %%
-bot_bowl_vs_scripted_bot.run(kbench.llm)
+run = bot_bowl_vs_scripted_bot.run(kbench.llm)
 
 # %%
 # The run's own files are in the working directory; the engine checkout isn't an output worth keeping.

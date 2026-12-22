@@ -168,7 +168,7 @@ def play(model: str, games: int = 2, seed: int = 1, log=print, player: Optional[
         results.append({"match_id": runner.match_id, "side": side, "seed": match_seed,
                         "scored": r[f"{side}_score"], "conceded": r[f"{other}_score"],
                         "margin": r[f"{side}_score"] - r[f"{other}_score"], "minutes": round(r["duration"] / 60, 1),
-                        **{k: stats.get(k) for k in ("llm_calls", "prompt_tokens", "completion_tokens", "cost",
+                        **{k: stats.get(k) or 0 for k in ("llm_calls", "prompt_tokens", "completion_tokens", "cost",
                                                      "turns", "turnovers", "invalid_tool_calls", "forced_actions")}})
         log(f"game {i + 1}/{games} ({side}): {results[-1]}")
     return results
