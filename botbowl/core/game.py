@@ -326,6 +326,9 @@ class Game:
                     # Check if player argument is used instead of position argument
                 elif len(action_choice.positions) == 0 and action.position is not None and action.player is None:
                     action.player = self.get_player_at(action.position)
+                # With one player to choose from, leaving the player out means that one
+                if len(action_choice.players) == 1 and action.player is None:
+                    action.player = action_choice.players[0]
                 # Check player argument
                 if len(action_choice.players) > 1 and action.player not in action_choice.players:
                     if action.player is None:

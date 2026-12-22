@@ -135,3 +135,17 @@ def test_interception_modifiers():
     interceptor.extra_skills = [Skill.EXTRA_ARMS]
     mod = game.get_catch_modifiers(interceptor, interception=True)
     assert mod == -1
+
+
+def test_only_possible_interceptor_can_be_left_out_of_the_action():
+    game, (passer, catcher, interceptor) = get_custom_game_turn(player_positions=[(1, 1), (10, 1)],
+                                                                opp_player_positions=[(5, 1)],
+                                                                ball_position=(1, 1))
+
+    game.step(Action(ActionType.START_PASS, player=passer))
+    game.step(Action(ActionType.PASS, position=catcher.position))
+
+    with only_fixed_rolls(game, d6=[6]):
+        game.step(Action(ActionType.SELECT_PLAYER))
+
+    assert game.get_ball_carrier() == interceptor
