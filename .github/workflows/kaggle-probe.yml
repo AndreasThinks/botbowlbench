@@ -22,7 +22,7 @@ jobs:
       env:
         KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
       run: |
-        kaggle benchmarks auth -y --env-file /tmp/proxy.env > /dev/null
+        cd /tmp && kaggle benchmarks init -y --env-file /tmp/proxy.env --example-file /tmp/ex.py > /dev/null
         cat > /tmp/probe.py <<'P'
         import json, os
         from concurrent.futures import ThreadPoolExecutor
@@ -31,6 +31,12 @@ jobs:
         base = os.environ["MODEL_PROXY_URL"]
         for s in ("/openapi", "/genai"):
             base = base.removesuffix(s)
+        avail = os.environ.get("LLMS_AVAILABLE", "").split(",")
+        print("=> url", os.environ["MODEL_PROXY_URL"], "models", avail)
+        try:
+            print("=> listed", [m.id for m in openai.OpenAI(api_key=os.environ["MODEL_PROXY_API_KEY"], base_url=base + "/openapi").models.list()][:80])
+        except Exception as e:
+            print("=> list failed", str(e)[:200])
         c = openai.OpenAI(api_key=os.environ["MODEL_PROXY_API_KEY"], base_url=base + "/openapi", max_retries=2, timeout=120)
         tool = {"type": "function", "function": {"name": "answer", "description": "Give the final answer", "parameters": {
             "type": "object", "properties": {"n": {"type": "integer"}}, "required": ["n"]}}}
