@@ -94,31 +94,36 @@ def _read(data: bytes) -> dict:
             "has_transcript": has_transcript}
 
 
+SCRIPTED_NAME = "Bot Bowl scripted bot"
+
+
+def pool_key(model: Optional[str]) -> str:
+    """A model's name in the Kaggle rating pool (bench/kaggle_pool.py key(); None is the scripted bot)."""
+    if not model:
+        return "scripted-bot"
+    return re.sub(r"[@-]default$", "", model.split("/")[-1])
+
+
 def summary(r: dict, extra: Optional[dict] = None) -> dict:
-    """What the Kaggle page lists for a game."""
+    """What the Kaggle page lists for a game. Both seats are benchmarked models: a game counts for both."""
     m = r["match"]
-    side = m.get("scored_side") if m.get("scored_side") in ("home", "away") else None
-    other = {"home": "away", "away": "home"}.get(side)
 
     def cost(s):
         return round(float((m.get(f"{s}_stats") or {}).get("cost") or 0), 4)
 
-    def num(v):
-        return v if isinstance(v, (int, float)) else 0
+    def name(s):
+        return m.get(f"{s}_name") or (SCRIPTED_NAME if not m.get(f"{s}_model") else s.title())
 
-    return {"id": m["match_id"], "home_name": m.get("home_name") or "Home", "away_name": m.get("away_name") or "Away",
+    return {"id": m["match_id"], "home_name": name("home"), "away_name": name("away"),
             "home_model": m.get("home_model"), "away_model": m.get("away_model"),
+            "home_key": pool_key(m.get("home_model")), "away_key": pool_key(m.get("away_model")),
             "home_score": m.get("home_score"), "away_score": m.get("away_score"), "winner": m.get("winner"),
             "duration": m.get("duration"), "started_at": m.get("started_at"), "finished_at": m.get("finished_at"),
             "frames": len(r["frames"]), "admissible": bool(m.get("admissible")), "error": m.get("error"),
             "seed": m.get("seed"), "turns_per_half": m.get("turns_per_half"), "git_sha": m.get("git_sha"),
-            # the model being benchmarked (the seat Kaggle scored) and the fixed opponent
-            "side": side, "model": m.get(f"{side}_model") if side else None,
-            "model_name": m.get(f"{side}_name") if side else None,
-            "opponent": m.get(f"{other}_name") if side else None,
-            "house_model": m.get("house_model"),
-            "margin": num(m.get(f"{side}_score")) - num(m.get(f"{other}_score")) if side else None,
-            "cost": cost(side) if side else None, "opponent_cost": cost(other) if side else None,
+            # the seat of the model whose Kaggle run played the game
+            "side": m.get("scored_side") if m.get("scored_side") in ("home", "away") else None,
+            "home_cost": cost("home"), "away_cost": cost("away"),
             "has_transcript": r["has_transcript"], "imported_at": round(time.time(), 3),
             **(extra or {})}
 

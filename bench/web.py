@@ -667,6 +667,27 @@ def create_app(start_scheduler: bool = True) -> Flask:
             games = [g for g in games if g.get("admissible")]
         return jsonify({"games": games})
 
+    @app.route("/api/kaggle/ratings")
+    def api_kaggle_ratings():
+        """The Kaggle pool's ratings, as the Kaggle task computes them (kaggle_task/results.jsonl and
+        bench/kaggle_pool.py), so the page agrees with Kaggle. A separate pool: never mixed with this site's ratings."""
+        try:
+            from bench import kaggle_pool
+        except ImportError:
+            return jsonify({"models": [], "turns_per_half": None})
+        tph = request.args.get("turns_per_half", 4, type=int)
+        results = kaggle_pool.load(turns_per_half=tph)
+        rows = kaggle_pool.table(results) if results else []
+        names = {}
+        for g in kaggle_store.list_games():
+            for s in ("home", "away"):
+                names.setdefault(g[f"{s}_key"], g[f"{s}_model"] or g[f"{s}_name"])   # Kaggle's id
+        for r in rows:
+            r["name"] = names.get(r["model"], r["model"])
+            r["cost"] = round(sum(x[f"{s}_cost"] for x in results for s in ("home", "away")
+                                  if x[f"{s}_model"] == r["model"]), 4)
+        return jsonify({"models": rows, "turns_per_half": tph, "games": len(results)})
+
     @app.route("/api/kaggle/games/<game_id>")
     def api_kaggle_game(game_id):
         g = kaggle_game(game_id)

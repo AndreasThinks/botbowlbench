@@ -62,8 +62,8 @@ def test_kaggle_replay_import_and_pages(played, monkeypatch):
     games = c.get("/api/kaggle/games").json["games"]
     assert [g["id"] for g in games] == [gid]
     g = games[0]
-    assert g["model"] == "google/test-model" and g["opponent"] == "House team" and g["task"] == "bot-bowl"
-    assert g["margin"] == m["home_score"] - m["away_score"] and g["run"] == "r1"
+    assert (g["home_key"], g["away_key"], g["side"]) == ("test-model", "house", "home")
+    assert (g["task"], g["run"]) == ("bot-bowl", "r1")
     assert len(c.get("/api/kaggle/games?all=1").json["games"]) == 2
 
     for url in ["/kaggle", f"/kaggle/{gid}", f"/api/kaggle/games/{gid}", f"/api/kaggle/games/{gid}/timeline",
@@ -119,3 +119,24 @@ def test_kaggle_import_cli_reads_the_download_layout(played, tmp_path, capsys):
     g = kaggle_store.list_games()[0]
     assert (g["task"], g["run"]) == ("bot-bowl", "run-77")
     assert os.path.exists(kaggle_store.zip_path(g["id"]))
+
+
+def test_kaggle_ratings_come_from_the_pool(played, tmp_path, monkeypatch):
+    """The ratings table is the Kaggle task's own (bench/kaggle_pool.py), with names from the imported games."""
+    kaggle_pool = pytest.importorskip("bench.kaggle_pool")
+    from bench import kaggle_store, version
+    c, m, blob, timeline, events = played
+    kaggle_store.import_replay(replay_zip(m, blob, timeline, events, away_model=None, away_name=None))
+    rows = [{"match_id": f"g{i}", "home_model": "test-model", "away_model": "scripted-bot", "home_score": 2,
+             "away_score": i % 2, "winner": "home", "seed": 1, "turns_per_half": 4,
+             "protocol": version.PROTOCOL_VERSION, "git_sha": "x", "finished_at": i, "home_cost": 0.5,
+             "away_cost": 0} for i in range(3)]
+    path = tmp_path / "results.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    monkeypatch.setattr(kaggle_pool, "RESULTS", str(path))
+    monkeypatch.setattr(kaggle_pool.load, "__defaults__", (str(path), None))
+    r = c.get("/api/kaggle/ratings").json
+    assert r["games"] == 3 and [x["model"] for x in r["models"]] == ["test-model", "scripted-bot"]
+    top, bot = r["models"]
+    assert (top["name"], top["played"], top["wins"], top["cost"]) == ("google/test-model", 3, 3, 1.5)
+    assert bot["name"] == "Bot Bowl scripted bot" and top["elo"] > bot["elo"]
