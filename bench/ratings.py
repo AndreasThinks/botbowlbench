@@ -89,6 +89,15 @@ def fit_ratings(matches: Iterable[dict]) -> Dict[str, dict]:
     return {k: _rating(x[i], cov[i, i]) for k, i in res.ix.items()}
 
 
+def spread(ranked: list, size: int) -> list:
+    """``size`` entries of a best-to-worst list, evenly spaced from its top to its bottom."""
+    if size >= len(ranked):
+        return list(ranked)
+    if size == 1:
+        return ranked[:1]
+    return [ranked[round(i * (len(ranked) - 1) / (size - 1))] for i in range(size)]
+
+
 def _rating(x: float, var: float) -> dict:
     elo, se = START_ELO + x / _C, math.sqrt(max(var, 0.0)) / _C
     return {"elo": round(elo, 1), "se": round(se, 1), "lo": round(elo - 1.96 * se), "hi": round(elo + 1.96 * se)}
