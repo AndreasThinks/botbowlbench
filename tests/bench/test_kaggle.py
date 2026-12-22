@@ -103,6 +103,7 @@ def test_short_games_play_the_given_turns_and_say_so(tmp_path, monkeypatch):
                           player={"name": "Random", "provider": "random"})
     assert [r["side"] for r in results] == ["home", "away"] and len({r["seed"] for r in results}) == 1
     assert all(0 < r["turns"] <= 4 for r in results)
+    assert isinstance(kaggle.score(results), float)     # Kaggle checks the task's return type
     assert kaggle.score(results) == sum(r["margin"] for r in results) / 2
     calls = kaggle.conversations(results[1]["match_id"])
     assert calls and "2 turns per half, 2 halves" in calls[0]["messages"][0]["content"]

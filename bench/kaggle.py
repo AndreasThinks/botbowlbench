@@ -8,6 +8,7 @@ normal harness. The task that Kaggle runs is ``kaggle_task/bot_bowl_task.py``.
 ``kaggle_benchmarks`` is only imported by :func:`log_games`, so the module can be tested without it.
 """
 import asyncio
+import logging
 import os
 import re
 import statistics
@@ -149,6 +150,7 @@ def play(model: str, games: int = 2, seed: int = 1, log=print, player: Optional[
     Raises :class:`KaggleRunError` as soon as a game can't be scored. ``player`` replaces the Kaggle model (tests)."""
     from bench.match import MatchRunner
 
+    logging.getLogger("httpx").setLevel(logging.WARNING)    # one line per model call would bury the game log
     settings = {**SETTINGS, **settings}
     me = player or {"name": model, "provider": "kaggle", "model": model}
     results = []
@@ -185,7 +187,7 @@ def _progress(log, side: str):
 
 def score(results: List[dict]) -> float:
     """The leaderboard number: touchdowns scored minus conceded, per game."""
-    return round(statistics.mean(r["margin"] for r in results), 3)
+    return round(float(statistics.mean(r["margin"] for r in results)), 3)
 
 
 def summary(results: List[dict]) -> dict:
