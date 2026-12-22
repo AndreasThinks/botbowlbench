@@ -1,0 +1,75 @@
+name: Kaggle benchmark task
+
+# Pushes the Kaggle Community Benchmark task (private until published) and/or runs it on the given models.
+# Every push also plays the task once with Kaggle's default model, which costs quota and takes over half an hour.
+# Needs the KAGGLE_API_TOKEN repository secret. Logs of this public repo are public: never print the token here.
+on:
+  workflow_dispatch:
+    inputs:
+      push:
+        description: Push the task file as a new version first
+        type: boolean
+        default: false
+      models:
+        description: Models to run, separated by spaces (empty = none)
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency: kaggle
+
+env:
+  TASK: bot-bowl-vs-house-model
+  MODELS: ${{ inputs.models }}
+
+jobs:
+  kaggle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - run: pip install -q kaggle==2.2.6
+    - name: Check the secret is set
+      run: test -n "$KAGGLE_API_TOKEN" || { echo "::error::The KAGGLE_API_TOKEN secret is empty"; exit 1; }
+    - name: Quota before
+      run: kaggle benchmarks quota
+    - name: Available models
+      run: kaggle benchmarks tasks models
+    - name: Push the task
+      if: inputs.push
+      run: kaggle benchmarks tasks push "$TASK" -f kaggle_task/bot_bowl_task.py --wait 5400
+    - name: Wait until the task is ready (an earlier push may still be playing its first games)
+      if: env.MODELS != ''
+      run: |
+        for i in $(seq 60); do
+          status=$(kaggle benchmarks tasks status "$TASK" | grep '^Status:')
+          echo "$status"
+          grep -qiE 'running|queued|pending' <<<"$status" || break
+          sleep 60
+        done
+    - name: Run it
+      if: env.MODELS != ''
+      run: |
+        args=(); for m in $MODELS; do args+=(-m "$m"); done
+        kaggle benchmarks tasks run "$TASK" "${args[@]}" --wait 5400
+    - name: Status, log and quota after
+      if: always()
+      run: |
+        kaggle benchmarks tasks status "$TASK" || true
+        kaggle benchmarks tasks log "$TASK" | tail -n 150 || true
+        kaggle benchmarks quota
+    - name: Download the runs' outputs (replays, transcripts)
+      if: always()
+      run: kaggle benchmarks tasks download "$TASK" -o out && find out -type f | head -n 100
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: kaggle-output
+        path: out
+        if-no-files-found: ignore

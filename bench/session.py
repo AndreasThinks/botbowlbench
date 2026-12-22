@@ -248,7 +248,8 @@ class GameSession:
     def __init__(self, match_id: str, home_name: str, away_name: str, game_mode: str = "5",
                  team_file: str = "human", decision_timeout: float = 600.0,
                  event_sink: Optional[Callable] = None, record_frames: bool = True,
-                 max_message_len: int = 280, max_messages_per_turn: int = 2, seed: Optional[int] = None):
+                 max_message_len: int = 280, max_messages_per_turn: int = 2, seed: Optional[int] = None,
+                 turns_per_half: Optional[int] = None):
         self.match_id = match_id
         self.decision_timeout = decision_timeout
         self.event_sink = event_sink
@@ -280,6 +281,8 @@ class GameSession:
         config = load_config(f"web-{game_mode}.json")
         config.competition_mode = False   # we enforce our own budgets instead of botbowl clocks
         config.fast_mode = True
+        if turns_per_half:
+            config.rounds = int(turns_per_half)
         config.pathfinding_enabled = True
         config.pathfinding_directly_to_adjacent = True
         ruleset = load_rule_set(config.ruleset, all_rules=False)
