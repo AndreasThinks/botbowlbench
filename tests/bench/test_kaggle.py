@@ -58,6 +58,11 @@ def test_reply_is_parsed_with_cost_thinking_and_provider_extras():
     assert r.raw_message["tool_calls"][0]["extra_content"]["google"]["thought_signature"] == "abc"
 
 
+def test_claude_is_not_forced_to_call_tools():
+    client = kaggle.KaggleLLM("anthropic/claude-haiku-5-5", api_key="k", base_url="https://proxy.test")
+    assert client._request([], TOOLS, hurry=False)["tool_choice"] == "auto"
+
+
 def test_refused_options_are_dropped_and_not_sent_again():
     bodies = []
 

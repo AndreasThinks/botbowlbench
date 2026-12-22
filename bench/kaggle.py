@@ -57,7 +57,9 @@ class KaggleLLM:
         self.model = model
         self.max_tokens = max_tokens
         self.hurry_max_tokens = hurry_max_tokens
-        self.tool_choice = tool_choice
+        # Forcing a tool call switches Claude's thinking off (as on OpenRouter, see models.yaml): Sonnet 5 wrote 37
+        # tokens when forced and 838 of thinking on auto (Model Proxy, 2026-12-22). Auto is the site's rule for it too.
+        self.tool_choice = "auto" if model.startswith("anthropic/") else tool_choice
         self.timeout = timeout
         self.max_retries = max_retries
         self.refused = set()    # options this model refused, not sent again
