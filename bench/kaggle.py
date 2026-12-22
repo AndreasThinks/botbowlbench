@@ -1,6 +1,6 @@
 """
-Runs the bench inside a Kaggle Community Benchmark: one model against a fixed
-opponent (a "house" model, or the scripted bot), over a few short games.
+Runs the bench inside a Kaggle Community Benchmark: one model plays short games against
+the opponents that bench/kaggle_pool.py picks for it.
 
 Kaggle supplies the model calls through its Model Proxy, an OpenAI-compatible endpoint, so a seat gets
 :class:`KaggleLLM` instead of :class:`bench.llm.OpenRouterLLM`. The rest (prompts, tools, turn limits) is the
@@ -14,11 +14,9 @@ import json
 import logging
 import os
 import re
-import statistics
 import time
 import uuid
 import zipfile
-from collections import Counter
 from typing import List, Optional, Tuple
 
 from bench.llm import LLMError, LLMResponse, OpenRouterLLM, ToolCall, status_kind
@@ -216,26 +214,30 @@ def find_model(name: str, available) -> str:
     return match
 
 
-def play(model: str, games: int = 2, seed: int = 1, log=print, player: Optional[dict] = None,
-         house: Optional[str] = None, opponent: Optional[dict] = None, **settings) -> List[dict]:
-    """``games`` matches of ``model`` against the ``house`` model (None: the scripted bot), home and away in turn, on
-    fixed seeds. Raises :class:`KaggleRunError` as soon as a game can't be scored, whichever side's calls failed.
-    ``player`` and ``opponent`` replace the seats' whole configuration (tests)."""
+def play(model: str, fixtures: List[Tuple[str, str]], available=(), log=print, seats: Optional[dict] = None,
+         **settings) -> List[dict]:
+    """Plays ``model``'s ``fixtures``, a list of (opponent, model's side) from bench/kaggle_pool.py, and returns each
+    game as a row of its results file. Raises :class:`KaggleRunError` as soon as a game can't be scored, whichever
+    side's calls failed. ``seats`` replaces the configuration of the named models (tests)."""
+    from bench import kaggle_pool as pool
     from bench.match import MatchRunner
 
     logging.getLogger("httpx").setLevel(logging.WARNING)    # one line per model call would bury the game log
-    settings = {**SETTINGS, **settings}
-    me = player or {"name": model, "provider": "kaggle", "model": model}
-    if opponent is None:
-        # the prefix keeps the two sides apart when the house model is the one being scored
-        opponent = {"name": f"House team ({house})", "provider": "kaggle", "model": house} if house else SCRIPTED_BOT
-    results = []
-    for i in range(games):
-        # each pair of games shares a seed, so the model gets both sides of it
-        side, match_seed = ("home", "away")[i % 2], seed + i // 2
-        home, away = (me, opponent) if side == "home" else (opponent, me)
+    settings, results = {**SETTINGS, **settings}, []
+
+    def seat(name, proxy_id=None):
+        if name in (seats or {}):
+            return seats[name]
+        if name == pool.SCRIPTED:
+            return SCRIPTED_BOT
+        return {"name": name, "provider": "kaggle", "model": proxy_id or find_model(name, available)}
+
+    me = seat(pool.key(model), model)
+    for n, (opponent, side) in enumerate(fixtures, 1):
+        home, away = (me, seat(opponent)) if side == "home" else (seat(opponent), me)
+        match_seed = pool.seed(model, opponent)
         safe_name = re.sub(r"[^A-Za-z0-9.-]+", "-", model)
-        # unique, since the same model may be run again on the same seeds; ends in the side (see conversations)
+        # unique, since a game may be played again after a failure; ends in the side (see conversations)
         match_id = f"kaggle-{safe_name}-{match_seed}-{uuid.uuid4().hex[:8]}-{side}"
         events, started = [], time.time()
 
@@ -247,23 +249,18 @@ def play(model: str, games: int = 2, seed: int = 1, log=print, player: Optional[
         runner = MatchRunner(match_id, home, away, settings, seed=match_seed,
                              transcript=True, event_sink=_progress(log, events, stop_if_unavailable))
         r = runner.run()
-        other = "away" if side == "home" else "home"
-        save_replay(runner, r, events, side, started, house)
-        if not r["meta"]["admissible"]:
-            cause = (r["infra_error"] or r["error"] or runner.drivers[side].crashed or runner.drivers[other].crashed
-                     or "see the log")
-            raise KaggleRunError(f"game {i + 1} can't be scored "
-                                 f"({', '.join(r['meta']['inadmissible_reasons'])}): {cause}")
-        stats = r[f"{side}_stats"]
-        results.append({"match_id": runner.match_id, "side": side, "seed": match_seed,
-                        "scored": r[f"{side}_score"], "conceded": r[f"{other}_score"],
-                        "margin": r[f"{side}_score"] - r[f"{other}_score"], "minutes": round(r["duration"] / 60, 1),
-                        **{k: stats.get(k) or 0 for k in ("llm_calls", "prompt_tokens", "completion_tokens",
-                                                     "reasoning_tokens", "no_tool_replies", "cost",
-                                                     "turns", "turnovers", "invalid_tool_calls", "forced_actions")},
-                        **{f"opponent_{k}": r[f"{other}_stats"].get(k) or 0
-                           for k in ("llm_calls", "reasoning_tokens", "no_tool_replies", "cost")}})
-        log(f"game {i + 1}/{games} ({side}): {results[-1]}")
+        match = save_replay(runner, r, events, side, started)
+        if not match["admissible"]:
+            cause = (r["infra_error"] or r["error"] or runner.drivers["home"].crashed
+                     or runner.drivers["away"].crashed or "see the log")
+            raise KaggleRunError(f"game {n} can't be scored ({', '.join(r['meta']['inadmissible_reasons'])}): {cause}")
+        results.append(pool.row(match))
+        log(f"game {n}/{len(fixtures)}: {home['name']} {r['home_score']}-{r['away_score']} {away['name']}, "
+            f"{r['duration'] / 60:.1f} minutes")
+        for s in ("home", "away"):
+            log(f"  {s}: " + json.dumps({k: r[f"{s}_stats"].get(k) or 0 for k in (
+                "llm_calls", "prompt_tokens", "completion_tokens", "reasoning_tokens", "no_tool_replies", "cost",
+                "turns", "turnovers", "invalid_tool_calls", "forced_actions")}))
     return results
 
 
@@ -275,14 +272,14 @@ def replay_dir() -> str:
     return d
 
 
-def save_replay(runner, result: dict, events: List[dict], side: str, started: float,
-                house: Optional[str] = None) -> str:
-    """One finished game as ``replays/<match_id>.zip``, with all the site needs to show it (kaggle_task/README.md)."""
+def save_replay(runner, result: dict, events: List[dict], side: str, started: float) -> dict:
+    """One finished game as ``replays/<match_id>.zip``, with all the site needs to show it (kaggle_task/README.md).
+    Returns its ``match.json``."""
     from bench.storage import pack_frames
     from bench.transcript import transcript_path
 
     match = {"format": REPLAY_FORMAT, "source": "kaggle", "match_id": runner.match_id, "scored_side": side,
-             "house_model": house, "git_sha": result["meta"]["harness"]["git_sha"],
+             "git_sha": result["meta"]["harness"]["git_sha"],
              "home_name": runner.home_cfg["name"], "away_name": runner.away_cfg["name"],
              "home_model": runner.home_cfg.get("model"), "away_model": runner.away_cfg.get("model"),
              "seed": runner.seed, "turns_per_half": runner.session.game.config.rounds,
@@ -298,7 +295,7 @@ def save_replay(runner, result: dict, events: List[dict], side: str, started: fl
         z.writestr("events.jsonl", "".join(json.dumps(e, default=str) + "\n" for e in events))
         if os.path.exists(transcript_path(runner.match_id)):
             z.write(transcript_path(runner.match_id), "transcript.jsonl.gz", zipfile.ZIP_STORED)
-    return path
+    return match
 
 
 def _progress(log, events: List[dict], check):
@@ -311,19 +308,6 @@ def _progress(log, events: List[dict], check):
             log(f"[{match_id}] {who}: {payload['key']}")
         check(kind, payload)
     return sink
-
-
-def score(results: List[dict]) -> float:
-    """The leaderboard number: touchdowns scored minus conceded, per game."""
-    return round(float(statistics.mean(r["margin"] for r in results)), 3)
-
-
-def summary(results: List[dict]) -> dict:
-    outcome = Counter("win" if r["margin"] > 0 else "loss" if r["margin"] < 0 else "draw" for r in results)
-    return {"score": score(results), "wins": outcome["win"], "draws": outcome["draw"], "losses": outcome["loss"],
-            "cost_usd": round(sum(r["cost"] for r in results), 4),
-            "opponent_cost_usd": round(sum(r["opponent_cost"] for r in results), 4),
-            "minutes": round(sum(r["minutes"] for r in results), 1)}
 
 
 def conversations(match_id: str) -> List[dict]:
@@ -351,7 +335,7 @@ def log_games(llm, results: List[dict]):
 
     for r in results:
         for entry in conversations(r["match_id"]):
-            with chats.new(f"{r['side']} seed {r['seed']}: {entry['key']}") as chat:
+            with chats.new(f"{r['home_model']} v {r['away_model']}: {entry['key']}") as chat:
                 for m in entry["messages"]:
                     (actors.system if m["role"] == "system" else actors.user).send(m["content"])
                 for step in entry["steps"]:

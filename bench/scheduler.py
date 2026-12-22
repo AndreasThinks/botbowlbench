@@ -225,9 +225,7 @@ class Bench:
         # models that have played, best to worst; untested ones (e.g. another newcomer) only as filler
         ranked = sorted((o for o in opponents if o in rated), key=lambda o: -rated[o]["elo"])
         ranked += [o for o in opponents if o not in rated][:size - len(ranked)]
-        if size == 1:
-            return ranked[:1]
-        return [ranked[round(i * (len(ranked) - 1) / (size - 1))] for i in range(size)]
+        return ratings.spread(ranked, size)
 
     def _add_anchors(self, c, tid: int, model_id: str, opponents: List[str]):
         fixtures = self._pairings([(model_id, o) for o in self.placement_anchors(model_id, opponents)])
