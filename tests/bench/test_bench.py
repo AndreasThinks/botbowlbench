@@ -1905,9 +1905,12 @@ def test_touchdown_frame_recorded(tmp_path, monkeypatch):
     """Each touchdown gets its own frame: the scorer still on the pitch with the ball, and the new score."""
     import zlib
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
-    runner = MatchRunner("t-td", SCRIPTED, RANDOM, {})
-    result = runner.run()
-    assert result["error"] is None
+    for i in range(8):   # about 1 in 10 of these games ends 0-0, which has no touchdown to check
+        runner = MatchRunner(f"t-td-{i}", SCRIPTED, RANDOM, {})
+        result = runner.run()
+        assert result["error"] is None
+        if result["home_score"] + result["away_score"]:
+            break
     frames = [json.loads(zlib.decompress(f)) for f in runner.session.frames]
     scores = [(f["state"]["home_team"]["state"]["score"], f["state"]["away_team"]["state"]["score"]) for f in frames]
     goals = [i for i in range(1, len(frames)) if scores[i] != scores[i - 1]]

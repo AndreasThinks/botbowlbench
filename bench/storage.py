@@ -20,12 +20,15 @@ def frames_path(match_id: str) -> str:
     return os.path.join(d, f"{match_id}.frames")
 
 
+def pack_frames(frames: List[bytes]) -> bytes:
+    """The .frames file format: each compressed frame after its length."""
+    return b"".join(struct.pack("<I", len(fr)) + fr for fr in frames)
+
+
 def save_frames(match_id: str, frames: List[bytes], timeline: Optional[List[dict]] = None):
     tmp = frames_path(match_id) + ".tmp"
     with open(tmp, "wb") as f:
-        for fr in frames:
-            f.write(struct.pack("<I", len(fr)))
-            f.write(fr)
+        f.write(pack_frames(frames))
     os.replace(tmp, frames_path(match_id))
     _frame_cache.pop(match_id, None)   # e.g. the empty answer given to a spectator who looked before kick-off
     if timeline is not None and len(timeline) == len(frames):

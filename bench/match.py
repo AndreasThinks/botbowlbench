@@ -26,6 +26,10 @@ def make_llm(model_cfg: dict, seat, api_key: Optional[str]):
         if provider == "botbowl":
             return BotbowlAgentPolicy(seat, model_cfg["bot"], module=model_cfg.get("module"), **baseline)
         return (RandomPolicy if provider == "random" else ScriptedPolicy)(seat, **baseline)
+    if provider == "kaggle":    # Kaggle's Model Proxy, inside a Kaggle benchmark (see bench/kaggle.py)
+        from bench.kaggle import KaggleLLM
+        return KaggleLLM(model_cfg["model"], max_tokens=int(model_cfg.get("max_tokens") or 16384),
+                         hurry_max_tokens=int(model_cfg.get("last_chance_max_tokens") or 2048))
     if not api_key:
         raise RuntimeError("OPENROUTER_API_KEY is not set")
     llm = OpenRouterLLM(model_cfg["model"], api_key,
@@ -123,7 +127,7 @@ class MatchRunner:
                                    event_sink=event_sink,
                                    max_messages_per_turn=int(settings.get("max_messages_per_turn", 2)),
                                    max_message_len=int(settings.get("max_message_len", 280)),
-                                   seed=self.seed)
+                                   seed=self.seed, turns_per_half=settings.get("turns_per_half"))
         if resume is not None:
             self.session.restore(resume["session"])   # before the drivers: their tools hold the game
         self.drivers = {}
