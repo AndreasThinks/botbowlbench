@@ -1,7 +1,8 @@
 name: Kaggle benchmark task
 
 # Pushes the Kaggle Community Benchmark task (private until published) and/or runs it on the given models.
-# Every push also plays the task once with Kaggle's default model, which costs quota and takes over half an hour.
+# Every push also runs the task with Kaggle's default model, which costs quota if that model has games left to play.
+# A run's games count for later runs once the artifact's results.jsonl is committed as kaggle_task/results.jsonl.
 # Needs the KAGGLE_API_TOKEN repository secret. Logs of this public repo are public: never print the token here.
 on:
   workflow_dispatch:
@@ -20,13 +21,13 @@ permissions:
 concurrency: kaggle
 
 env:
-  TASK: bot-bowl-vs-house-model
+  TASK: bot-bowl-league
   MODELS: ${{ inputs.models }}
 
 jobs:
   kaggle:
     runs-on: ubuntu-latest
-    timeout-minutes: 200
+    timeout-minutes: 350
     env:
       KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
     steps:
@@ -43,7 +44,7 @@ jobs:
       run: kaggle benchmarks tasks models
     - name: Push the task
       if: inputs.push
-      run: kaggle benchmarks tasks push "$TASK" -f kaggle_task/bot_bowl_task.py --wait 5400
+      run: kaggle benchmarks tasks push "$TASK" -f kaggle_task/bot_bowl_task.py --wait 18000
     - name: Wait until the task is ready (an earlier push may still be playing its first games)
       if: env.MODELS != ''
       run: |
@@ -57,7 +58,7 @@ jobs:
       if: env.MODELS != ''
       run: |
         args=(); for m in $MODELS; do args+=(-m "$m"); done
-        kaggle benchmarks tasks run "$TASK" "${args[@]}" --wait 5400
+        kaggle benchmarks tasks run "$TASK" "${args[@]}" --wait 18000
     - name: Status, log and quota after
       if: always()
       run: |
@@ -67,6 +68,11 @@ jobs:
     - name: Download the runs' outputs (replays, transcripts)
       if: always()
       run: kaggle benchmarks tasks download "$TASK" -o out && find out -type f | head -n 100
+    - name: Add the games to the pool's results
+      if: always()
+      run: |
+        pip install -q numpy
+        python -m bench.kaggle_pool out && mkdir -p out && cp kaggle_task/results.jsonl out/
     - uses: actions/upload-artifact@v4
       if: always()
       with:

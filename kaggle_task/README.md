@@ -1,37 +1,48 @@
 # Kaggle Community Benchmark
 
-`bot_bowl_task.py` is the notebook Kaggle runs. It clones this repo, installs what the engine needs, plays the model
-against a fixed house model (`HOUSE` in the task file) and returns touchdowns scored minus conceded per game. The harness side is `bench/kaggle.py`.
+`bot_bowl_task.py` is the notebook Kaggle runs. It clones this repo, installs what the engine needs, plays the games the
+model still needs and returns its rating. `bench/kaggle_pool.py` picks the opponents and fits the ratings;
+`bench/kaggle.py` plays the games.
+
+- The six `SEEDS` (five models and the free scripted bot) all play each other, home and away. Between two of the models,
+  each one's run plays its home game.
+- A model added later plays 5 opponents spread across the current ratings, home and away: always 10 games.
+- `results.jsonl` holds every game that counts. A run can't see other runs, so add its games to this file and commit it
+  before running a newcomer, or before running again a model that was cut short.
+- The number on Kaggle dates from the model's last run. Running it again when all its games are stored plays nothing,
+  costs nothing and updates its rating.
+- Claude Haiku 5.5's two games of 2026-12-22 are left out of `results.jsonl`: the harness rejected some of its calls over
+  a missing bracket, which has been fixed since.
 
 ```bash
 pip install kaggle                     # KAGGLE_API_TOKEN in the environment
 kaggle benchmarks quota                # what is left of the free model quota, in USD
-kaggle benchmarks tasks push bot-bowl-vs-house-model -f kaggle_task/bot_bowl_task.py --wait
+kaggle benchmarks tasks push bot-bowl-league -f kaggle_task/bot_bowl_task.py --wait
 kaggle benchmarks tasks models         # model names
-kaggle benchmarks tasks run bot-bowl-vs-house-model -m <model> --wait
+kaggle benchmarks tasks run bot-bowl-league -m <model> --wait
+kaggle benchmarks tasks download bot-bowl-league -o out
+python -m bench.kaggle_pool out        # adds the games to results.jsonl and prints the ratings
 ```
 
-- Every push plays the task once with Kaggle's default model (Gemini 3.8 Flash in December 2026), so it uses quota.
-- Measured 2026-12-22, two short games (as many turns as one full game) against GPT-6.2 Sol, house model included:
-  Gemini 3.8 Flash $1.61 and 48 minutes, Claude Haiku 5.5 $0.69 and 19 minutes. The house model is about $0.60 of
-  each. The free quota is $10 a day and $100 a month.
+- Every push also runs the task with Kaggle's default model (Gemini 3.8 Flash in December 2026).
+- Measured 2026-12-22, per short game and side: Gemini 3.8 Flash $0.50, GPT-6.2 Sol $0.31, Claude Haiku 5.5 $0.03. A game
+  took 8 to 25 minutes. The free quota is $10 a day and $100 a month, and both sides of a game are paid from it.
 - The "Kaggle benchmark task" GitHub Actions workflow runs the same commands with the `KAGGLE_API_TOKEN` secret.
 - `kaggle benchmarks tasks publish` makes the task public, and its notebook too by default.
 - `REF` in the task file picks the version of this repo. Pin it to a commit before publishing.
-- Defaults: 2 games (one seed, home and away) of 2 x 4 turns. That is enough to test the setup, not to rank models:
-  raise `GAMES` for that. `BOTBOWL_GAMES` and `BOTBOWL_TURNS` override them for local runs.
+- Games are 2 x 4 turns, half a full game. `BOTBOWL_TURNS` overrides that; each length has its own ratings.
 - A game cut short by Kaggle (quota, bad key, model unavailable) raises an error instead of returning a score.
 - Every model calls the tools as JSON text, not through the API's own tool calling: GPT-6.2 Sol refuses tools on Model
   Proxy while it reasons, and forced tool calls switch Claude's thinking off.
-- Scores aren't comparable with the site's ratings: games are shorter, there is one opponent, and Kaggle chooses how
-  models are served.
+- Scores aren't comparable with the site's ratings: games are shorter and Kaggle chooses how models are served.
 
 ## Replays
 
 Each game is saved as `botbowl-data/replays/<match_id>.zip` in the run's output, also when it couldn't be scored
-(`admissible: false`). `kaggle benchmarks tasks download bot-bowl-vs-house-model` fetches them. Inside:
+(`admissible: false`). `kaggle benchmarks tasks download bot-bowl-league` fetches them. Inside:
 
-- `match.json`: `format` (1), names, model ids, `scored_side`, `house_model` (null: the scripted bot), `git_sha`, score, seed, turns per half, times, stats and `meta`
+- `match.json`: `format` (1), names, model ids, `scored_side` (the model whose run played the game), `git_sha`, score,
+  seed, turns per half, times, stats and `meta`
 - `frames.bin` and `timeline.json`: the site's own `.frames` and `.timeline.json` files (`bench/storage.py`)
 - `events.jsonl`: the match feed, one `{ts, side, kind, payload}` per line, as in the site's `events` table
 - `transcript.jsonl.gz`: the full transcript (`bench/transcript.py`)

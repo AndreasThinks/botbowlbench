@@ -10,6 +10,7 @@ import pytest
 pytest.importorskip("openai")
 
 from bench import kaggle, storage  # noqa: E402
+from bench import kaggle_pool as pool  # noqa: E402
 from bench.driver import DriverLimits, system_prompt  # noqa: E402
 from bench.llm import LLMError  # noqa: E402
 from bench.session import GameSession  # noqa: E402
@@ -114,37 +115,40 @@ def test_deadline_cancels_a_slow_reply():
     assert e.value.deadline and time.time() - t0 < 2
 
 
+RANDOM = {"random": {"name": "Random", "provider": "random", "model": "random", "delay": 0}}
+
+
 def test_short_games_play_the_given_turns_and_say_so(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
-    results = kaggle.play("rand/om", games=2, seed=5, turns_per_half=2, log=lambda *_: None,
-                          player={"name": "Random", "provider": "random"})
-    assert [r["side"] for r in results] == ["home", "away"] and len({r["seed"] for r in results}) == 1
-    assert all(0 < r["turns"] <= 4 for r in results)
-    assert isinstance(kaggle.score(results), float)     # Kaggle checks the task's return type
-    assert kaggle.score(results) == sum(r["margin"] for r in results) / 2
+    lines = []
+    results = kaggle.play("rand/random", [(pool.SCRIPTED, "home"), (pool.SCRIPTED, "away")], turns_per_half=2,
+                          log=lines.append, seats=RANDOM)
+    assert [(r["home_model"], r["away_model"]) for r in results] == [("random", pool.SCRIPTED),
+                                                                    (pool.SCRIPTED, "random")]
+    assert len({r["seed"] for r in results}) == 1 and {r["turns_per_half"] for r in results} == {2}
+    turns = [json.loads(line.split(": ", 1)[1])["turns"] for line in lines if line.startswith("  ")]
+    assert len(turns) == 4 and all(0 < t <= 4 for t in turns)
     calls = kaggle.conversations(results[1]["match_id"])
     assert calls and "2 turns per half, 2 halves" in calls[0]["messages"][0]["content"]
-    assert sum(len(c["steps"]) for c in calls) == results[1]["llm_calls"]
 
 
 def test_each_game_is_saved_as_a_replay_the_site_can_play(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
-    r, = kaggle.play("rand/om", games=1, turns_per_half=2, log=lambda *_: None,
-                     player={"name": "Random", "provider": "random"})
+    r, = kaggle.play("rand/random", [(pool.SCRIPTED, "home")], turns_per_half=2, log=lambda *_: None, seats=RANDOM)
     with zipfile.ZipFile(tmp_path / "replays" / f"{r['match_id']}.zip") as z:
         assert set(z.namelist()) == {"match.json", "frames.bin", "timeline.json", "events.jsonl", "transcript.jsonl.gz"}
         match, timeline = json.loads(z.read("match.json")), json.loads(z.read("timeline.json"))
         events = [json.loads(line) for line in z.read("events.jsonl").splitlines()]
         (tmp_path / "frames").mkdir()
         (tmp_path / "frames" / "copy.frames").write_bytes(z.read("frames.bin"))
-    assert (match["home_name"], match["scored_side"], match["home_score"]) == ("Random", "home", r["scored"])
+    assert (match["home_name"], match["scored_side"], match["home_score"]) == ("Random", "home", r["home_score"])
     frames = storage.load_frames("copy")     # read back by the site's own loader
     assert len(frames) == match["frames"] == len(timeline) > 10
     assert json.loads(storage.frame_json(frames[-1]))["state"]["game_over"]
     assert {"system", "tool", "play"} <= {e["kind"] for e in events}
 
 
-def test_house_model_is_found_by_its_short_name():
+def test_opponent_is_found_by_its_short_name():
     available = {"openai/gpt-6.2-sol": 1, "anthropic/claude-haiku-5-5@default": 1}
     assert kaggle.find_model("gpt-6.2-sol", available) == "openai/gpt-6.2-sol"
     assert kaggle.find_model("claude-haiku-5-5", available) == "anthropic/claude-haiku-5-5@default"
@@ -152,7 +156,7 @@ def test_house_model_is_found_by_its_short_name():
         kaggle.find_model("gpt-6", available)
 
 
-def test_house_model_plays_the_other_side_and_its_cost_is_counted(tmp_path, monkeypatch):
+def test_two_models_play_each_other_and_both_costs_are_kept(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     real, asked = kaggle.KaggleLLM, []
 
@@ -164,10 +168,11 @@ def test_house_model_plays_the_other_side_and_its_cost_is_counted(tmp_path, monk
             "plan": "hold", "prediction": "they run", "notes": "unchanged"}))
     monkeypatch.setattr(kaggle, "KaggleLLM", lambda model, **kw: real(
         model, api_key="k", base_url="https://proxy.test", transport=httpx.MockTransport(handler)))
-    results = kaggle.play("acme/model", games=2, turns_per_half=1, log=lambda *_: None, house="acme/house")
+    results = kaggle.play("acme/model", [("house", "home"), ("house", "away")], ["acme/house"], turns_per_half=1,
+                          log=lambda *_: None)
     assert set(asked) == {"acme/model", "acme/house"}
-    assert all(r["cost"] > 0 and r["opponent_cost"] > 0 for r in results)
-    assert kaggle.summary(results)["opponent_cost_usd"] == pytest.approx(0.0015 * asked.count("acme/house"))
+    assert [r["home_model"] for r in results] == ["model", "house"]
+    assert results[0]["away_cost"] + results[1]["home_cost"] == pytest.approx(0.0015 * asked.count("acme/house"))
 
 
 def test_normal_games_are_unchanged():
@@ -182,10 +187,10 @@ def test_a_failed_game_is_not_scored(tmp_path, monkeypatch):
         model, api_key="k", base_url="https://proxy.test", max_retries=0,
         transport=httpx.MockTransport(lambda req: httpx.Response(403, json={"error": {"message": "quota exhausted"}}))))
     with pytest.raises(kaggle.KaggleRunError, match="quota exhausted"):
-        kaggle.play("acme/model", games=1, turns_per_half=1, log=lambda *_: None)
+        kaggle.play("acme/model", [(pool.SCRIPTED, "home")], turns_per_half=1, log=lambda *_: None)
 
 
-def test_a_game_stops_when_the_house_model_is_unavailable(tmp_path, monkeypatch):
+def test_a_game_stops_when_the_opponent_is_unavailable(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     real = kaggle.KaggleLLM
     monkeypatch.setattr(kaggle, "KaggleLLM", lambda model, **kw: real(
@@ -193,6 +198,6 @@ def test_a_game_stops_when_the_house_model_is_unavailable(tmp_path, monkeypatch)
         transport=httpx.MockTransport(lambda req: httpx.Response(404, json={"error": {"message": "no such model"}}))))
     lines = []
     with pytest.raises(kaggle.KaggleRunError, match="away_model_unavailable"):
-        kaggle.play("rand/om", games=1, log=lines.append, house="acme/house",
-                    player={"name": "Random", "provider": "random", "delay": 0.05})
+        kaggle.play("rand/random", [("house", "home")], ["acme/house"], log=lines.append,
+                    seats={"random": {**RANDOM["random"], "delay": 0.05}})
     assert sum("home: turn-" in line for line in lines) <= 2     # not the eight turns of a whole game
