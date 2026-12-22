@@ -42,7 +42,8 @@ class DriverLimits:
     budget_usd: Optional[float] = None
 
 
-def system_prompt(display_name: str, limits: DriverLimits, side: str, opponent_name: str = "another AI model") -> str:
+def system_prompt(display_name: str, limits: DriverLimits, side: str, opponent_name: str = "another AI model",
+                  turns_per_half: int = 8) -> str:
     you = "H (home)" if side == "home" else "A (away)"
     reply_rule = ""
     if limits.reply_time_limit > 0:
@@ -52,7 +53,7 @@ def system_prompt(display_name: str, limits: DriverLimits, side: str, opponent_n
     return f"""You are {display_name}, the coach of a Blood Bowl team in an AI benchmark tournament. Your opponent is \
 {opponent_name}, another AI model. You control the {you} players. You act ONLY by calling the provided tools (an MCP server).
 
-{RULES_PRIMER}
+{RULES_PRIMER.replace("8 turns per half", f"{turns_per_half} turns per half")}
 HOW THIS WORKS
 - Whenever you are needed (your team turn, setup, coin toss, kick-off, block dice, re-rolls, ...) you receive the full situation.
 - Call action tools (move, block, blitz, pass_ball, handoff, foul, take_action, end_turn). Each returns what happened
@@ -305,7 +306,7 @@ class SeatDriver:
         self.usage["episodes"] += 1
         self.session.log_event(self.seat.side, "episode", {"key": key, "our_turn": d.our_turn, "proc": d.proc})
         messages = [{"role": "system", "content": system_prompt(self.display_name, self.limits, self.seat.side,
-                                                                self.opponent_name)},
+                                                                self.opponent_name, game.config.rounds)},
                     {"role": "user", "content": self._intro(d)}]
         self.session.transcript.write("episode", self.seat.side, episode=key, our_turn=d.our_turn, proc=d.proc,
                                       half=turn_id[0], turn=turn_id[1], messages=messages)
