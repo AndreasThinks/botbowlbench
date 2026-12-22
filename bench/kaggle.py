@@ -1,5 +1,6 @@
 """
-Runs the bench inside a Kaggle Community Benchmark: one model against the scripted bot, over a few short games.
+Runs the bench inside a Kaggle Community Benchmark: one model against a fixed
+opponent (a "house" model, or the scripted bot), over a few short games.
 
 Kaggle supplies the model calls through its Model Proxy, an OpenAI-compatible endpoint, so a seat gets
 :class:`KaggleLLM` instead of :class:`bench.llm.OpenRouterLLM`. The rest (prompts, tools, turn limits) is the
@@ -18,7 +19,7 @@ from typing import List, Optional
 
 from bench.llm import LLMError, LLMResponse, OpenRouterLLM, status_kind
 
-OPPONENT = {"name": "Bot Bowl scripted bot", "provider": "botbowl", "bot": "scripted",
+SCRIPTED_BOT = {"name": "Bot Bowl scripted bot", "provider": "botbowl", "bot": "scripted",
             "module": "examples.scripted_bot_example", "max_tool_calls_per_turn": 200}
 
 # As on the site (models.yaml), but with short games, and no streaming or OpenRouter routing.
@@ -144,34 +145,55 @@ class KaggleLLM:
         return OpenRouterLLM._parse(data, latency)
 
 
+def find_model(name: str, available) -> str:
+    """The Model Proxy id for ``name`` among the ``available`` ones, e.g. gpt-6.2-sol -> openai/gpt-6.2-sol."""
+    def bare(m):
+        return m.split("/")[-1].split("@")[0]
+
+    if name in available:
+        return name
+    match = next((m for m in available if bare(m) == bare(name)), None)
+    if match is None:
+        offered = ", ".join(sorted(available)) or "none"
+        raise KaggleRunError(f"{name} is not available to this run. Available: {offered}")
+    return match
+
+
 def play(model: str, games: int = 2, seed: int = 1, log=print, player: Optional[dict] = None,
-         **settings) -> List[dict]:
-    """``games`` matches of ``model`` against the scripted bot, home and away in turn, on fixed seeds.
-    Raises :class:`KaggleRunError` as soon as a game can't be scored. ``player`` replaces the Kaggle model (tests)."""
+         house: Optional[str] = None, opponent: Optional[dict] = None, **settings) -> List[dict]:
+    """``games`` matches of ``model`` against the ``house`` model (None: the scripted bot), home and away in turn, on
+    fixed seeds. Raises :class:`KaggleRunError` as soon as a game can't be scored, whichever side's calls failed.
+    ``player`` and ``opponent`` replace the seats' whole configuration (tests)."""
     from bench.match import MatchRunner
 
     logging.getLogger("httpx").setLevel(logging.WARNING)    # one line per model call would bury the game log
     settings = {**SETTINGS, **settings}
     me = player or {"name": model, "provider": "kaggle", "model": model}
+    if opponent is None:
+        # the prefix keeps the two sides apart when the house model is the one being scored
+        opponent = {"name": f"House team ({house})", "provider": "kaggle", "model": house} if house else SCRIPTED_BOT
     results = []
     for i in range(games):
         # each pair of games shares a seed, so the model gets both sides of it
         side, match_seed = ("home", "away")[i % 2], seed + i // 2
-        home, away = (me, OPPONENT) if side == "home" else (OPPONENT, me)
+        home, away = (me, opponent) if side == "home" else (opponent, me)
         safe_name = re.sub(r"[^A-Za-z0-9.-]+", "-", model)
         runner = MatchRunner(f"kaggle-{safe_name}-{match_seed}-{side}", home, away, settings, seed=match_seed,
                              transcript=True, event_sink=_progress(log, side))
         r = runner.run()
-        if not r["meta"]["admissible"]:
-            raise KaggleRunError(f"game {i + 1} can't be scored ({', '.join(r['meta']['inadmissible_reasons'])}): "
-                                 f"{r['infra_error'] or r['error'] or runner.drivers[side].crashed or 'see the log'}")
         other = "away" if side == "home" else "home"
+        if not r["meta"]["admissible"]:
+            cause = (r["infra_error"] or r["error"] or runner.drivers[side].crashed or runner.drivers[other].crashed
+                     or "see the log")
+            raise KaggleRunError(f"game {i + 1} can't be scored "
+                                 f"({', '.join(r['meta']['inadmissible_reasons'])}): {cause}")
         stats = r[f"{side}_stats"]
         results.append({"match_id": runner.match_id, "side": side, "seed": match_seed,
                         "scored": r[f"{side}_score"], "conceded": r[f"{other}_score"],
                         "margin": r[f"{side}_score"] - r[f"{other}_score"], "minutes": round(r["duration"] / 60, 1),
                         **{k: stats.get(k) or 0 for k in ("llm_calls", "prompt_tokens", "completion_tokens", "cost",
-                                                     "turns", "turnovers", "invalid_tool_calls", "forced_actions")}})
+                                                     "turns", "turnovers", "invalid_tool_calls", "forced_actions")},
+                        "opponent_cost": r[f"{other}_stats"].get("cost") or 0})
         log(f"game {i + 1}/{games} ({side}): {results[-1]}")
     return results
 
@@ -193,7 +215,8 @@ def score(results: List[dict]) -> float:
 def summary(results: List[dict]) -> dict:
     outcome = Counter("win" if r["margin"] > 0 else "loss" if r["margin"] < 0 else "draw" for r in results)
     return {"score": score(results), "wins": outcome["win"], "draws": outcome["draw"], "losses": outcome["loss"],
-            "cost_usd": round(sum(r["cost"] or 0 for r in results), 4),
+            "cost_usd": round(sum(r["cost"] for r in results), 4),
+            "opponent_cost_usd": round(sum(r["opponent_cost"] for r in results), 4),
             "minutes": round(sum(r["minutes"] for r in results), 1)}
 
 

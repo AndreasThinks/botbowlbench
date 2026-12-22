@@ -110,6 +110,32 @@ def test_short_games_play_the_given_turns_and_say_so(tmp_path, monkeypatch):
     assert sum(len(c["steps"]) for c in calls) == results[1]["llm_calls"]
 
 
+def test_house_model_is_found_by_its_short_name():
+    available = {"openai/gpt-6.2-sol": 1, "anthropic/claude-haiku-5-5@default": 1}
+    assert kaggle.find_model("gpt-6.2-sol", available) == "openai/gpt-6.2-sol"
+    assert kaggle.find_model("claude-haiku-5-5", available) == "anthropic/claude-haiku-5-5@default"
+    with pytest.raises(kaggle.KaggleRunError, match="not available"):
+        kaggle.find_model("gpt-6", available)
+
+
+def test_house_model_plays_the_other_side_and_its_cost_is_counted(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    real, asked = kaggle.KaggleLLM, []
+
+    def handler(req):
+        body = json.loads(req.content)
+        asked.append(body["model"])
+        names = [t["function"]["name"] for t in body["tools"]]
+        return httpx.Response(200, json=reply(name="end_turn" if "end_turn" in names else names[0], args={
+            "plan": "hold", "prediction": "they run", "notes": "unchanged"}))
+    monkeypatch.setattr(kaggle, "KaggleLLM", lambda model, **kw: real(
+        model, api_key="k", base_url="https://proxy.test", transport=httpx.MockTransport(handler)))
+    results = kaggle.play("acme/model", games=2, turns_per_half=1, log=lambda *_: None, house="acme/house")
+    assert set(asked) == {"acme/model", "acme/house"}
+    assert all(r["cost"] > 0 and r["opponent_cost"] > 0 for r in results)
+    assert kaggle.summary(results)["opponent_cost_usd"] == pytest.approx(0.0015 * asked.count("acme/house"))
+
+
 def test_normal_games_are_unchanged():
     assert GameSession("t-rounds", "A", "B", seed=1).game.config.rounds == 8
     assert "8 turns per half, 2 halves" in system_prompt("M", DriverLimits(), "home")

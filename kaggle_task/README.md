@@ -1,18 +1,19 @@
 # Kaggle Community Benchmark
 
 `bot_bowl_task.py` is the notebook Kaggle runs. It clones this repo, installs what the engine needs, plays the model
-against the scripted bot and returns touchdowns scored minus conceded per game. The harness side is `bench/kaggle.py`.
+against a fixed house model (`HOUSE` in the task file) and returns touchdowns scored minus conceded per game. The harness side is `bench/kaggle.py`.
 
 ```bash
 pip install kaggle                     # KAGGLE_API_TOKEN in the environment
 kaggle benchmarks quota                # what is left of the free model quota, in USD
-kaggle benchmarks tasks push bot-bowl-vs-scripted-bot -f kaggle_task/bot_bowl_task.py --wait
+kaggle benchmarks tasks push bot-bowl-vs-house-model -f kaggle_task/bot_bowl_task.py --wait
 kaggle benchmarks tasks models         # model names
-kaggle benchmarks tasks run bot-bowl-vs-scripted-bot -m <model> --wait
+kaggle benchmarks tasks run bot-bowl-vs-house-model -m <model> --wait
 ```
 
 - Every push plays the task once with Kaggle's default model (Gemini 3.8 Flash in December 2026), so it uses quota.
-- Measured there: one short game took 20 minutes and $0.58. The free quota is $10 a day and $100 a month.
+- Measured there: one short game took Gemini 3.8 Flash 20 minutes and $0.58 against the scripted bot. The house model's
+  calls come on top, from the same quota. The free quota is $10 a day and $100 a month.
 - The "Kaggle benchmark task" GitHub Actions workflow runs the same commands with the `KAGGLE_API_TOKEN` secret.
 - `kaggle benchmarks tasks publish` makes the task public, and its notebook too by default.
 - `REF` in the task file picks the version of this repo. Pin it to a commit before publishing.
