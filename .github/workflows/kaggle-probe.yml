@@ -1,0 +1,58 @@
+name: Kaggle thinking probe
+
+# Temporary: how does Kaggle's Model Proxy turn thinking on, per provider? A few short calls, a cent or so.
+on:
+  push:
+    branches: [claude/project-thread-xko0hi]
+    paths: [.github/workflows/kaggle-probe.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - run: pip install -q kaggle==2.2.6 openai python-dotenv
+    - name: Probe
+      env:
+        KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      run: |
+        kaggle benchmarks auth -y --env-file /tmp/proxy.env > /dev/null
+        cat > /tmp/probe.py <<'P'
+        import json, os
+        from concurrent.futures import ThreadPoolExecutor
+        import dotenv, openai
+        dotenv.load_dotenv("/tmp/proxy.env")
+        base = os.environ["MODEL_PROXY_URL"]
+        for s in ("/openapi", "/genai"):
+            base = base.removesuffix(s)
+        c = openai.OpenAI(api_key=os.environ["MODEL_PROXY_API_KEY"], base_url=base + "/openapi", max_retries=2, timeout=120)
+        tool = {"type": "function", "function": {"name": "answer", "description": "Give the final answer", "parameters": {
+            "type": "object", "properties": {"n": {"type": "integer"}}, "required": ["n"]}}}
+        q = ("A team has 3 players needing 2+, 3+ and 4+ on a d6, one shared re-roll. Work out the chance in 1/1296ths that "
+             "all three succeed, then call answer with it.")
+        def ask(model, choice, effort):
+            kw = {"reasoning_effort": effort} if effort else {}
+            try:
+                r = c.chat.completions.create(model=model, messages=[{"role": "user", "content": q}], tools=[tool],
+                                              tool_choice=choice, max_tokens=8000, **kw).model_dump()
+                m = r["choices"][0]["message"]
+                u = r["usage"]
+                return dict(finish=r["choices"][0]["finish_reason"], out=u["completion_tokens"],
+                            details=u.get("completion_tokens_details"), content=(m.get("content") or "")[:80],
+                            calls=[t["function"]["arguments"] for t in m.get("tool_calls") or []],
+                            extra=sorted(k for k, v in m.items() if v and k not in ("role", "content", "tool_calls")))
+            except Exception as e:
+                return f"{type(e).__name__}: {str(e)[:250]}"
+        jobs = [(m, ch, ef) for m in ("anthropic/claude-haiku-5-5", "openai/gpt-6.2-sol", "google/gemini-3.8-flash")
+                for ch in ("required", "auto") for ef in (None, "medium")]
+        with ThreadPoolExecutor(4) as ex:
+            for j, r in zip(jobs, ex.map(lambda j: ask(*j), jobs)):
+                print(*j, "=>", json.dumps(r) if isinstance(r, dict) else r)
+        P
+        python /tmp/probe.py
