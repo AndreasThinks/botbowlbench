@@ -11,7 +11,9 @@ kaggle benchmarks tasks models         # model names
 kaggle benchmarks tasks run bot-bowl-vs-scripted-bot -m <model> --wait
 ```
 
-- Pushing probably runs the notebook once with Kaggle's default model, which would use some quota (not confirmed yet).
+- Every push plays the task once with Kaggle's default model (Gemini 3.8 Flash in December 2026), so it uses quota.
+- Measured there: one short game took 20 minutes and $0.58. The free quota is $10 a day and $100 a month.
+- The "Kaggle benchmark task" GitHub Actions workflow runs the same commands with the `KAGGLE_API_TOKEN` secret.
 - `kaggle benchmarks tasks publish` makes the task public, and its notebook too by default.
 - `REF` in the task file picks the version of this repo. Pin it to a commit before publishing.
 - Defaults: 2 games (one seed, home and away) of 2 x 4 turns. That is enough to test the setup, not to rank models:
