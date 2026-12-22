@@ -13,9 +13,6 @@ on:
       models:
         description: Models to run, separated by spaces (empty = none)
         default: ""
-  push:    # until this file is on the default branch, where "Run workflow" becomes available
-    branches: [claude/project-thread-xko0hi]
-    paths: [.github/workflows/kaggle.yml]
 
 permissions:
   contents: read
@@ -24,7 +21,7 @@ concurrency: kaggle
 
 env:
   TASK: bot-bowl-vs-house-model
-  MODELS: ${{ github.event_name == 'push' && 'claude-haiku-5-5' || inputs.models }}
+  MODELS: ${{ inputs.models }}
 
 jobs:
   kaggle:
@@ -45,7 +42,7 @@ jobs:
     - name: Available models
       run: kaggle benchmarks tasks models
     - name: Push the task
-      if: inputs.push || github.event_name == 'push'
+      if: inputs.push
       run: kaggle benchmarks tasks push "$TASK" -f kaggle_task/bot_bowl_task.py --wait 5400
     - name: Wait until the task is ready (an earlier push may still be playing its first games)
       if: env.MODELS != ''

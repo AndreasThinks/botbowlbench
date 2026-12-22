@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 REPO = "https://github.com/AndreasThinks/botbowlbench"
-REF = "claude/project-thread-xko0hi"    # pin to a commit before publishing, so scores stay comparable
+REF = "main"    # pin to a commit before publishing, so scores stay comparable
 ENGINE = os.environ.get("BOTBOWL_DIR", "/kaggle/working/botbowlbench")
 
 
