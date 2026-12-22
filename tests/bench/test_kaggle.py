@@ -17,12 +17,10 @@ from bench.session import GameSession  # noqa: E402
 TOOLS = [{"type": "function", "function": {"name": "end_turn", "description": "", "parameters": {"type": "object"}}}]
 
 
-def reply(content="", name="end_turn", args=None, finish="tool_calls", extra=None):
-    call = {"id": "c1", "type": "function", "function": {"name": name, "arguments": json.dumps(args or {})},
-            **(extra or {})}
+def reply(content="", name="end_turn", args=None):
+    text = f"{content}\n{json.dumps({'tool': name, 'arguments': args or {}})}"
     return {"id": "g1", "object": "chat.completion", "created": 1, "model": "acme/model", "choices": [
-        {"index": 0, "finish_reason": finish, "message": {"role": "assistant", "content": content,
-                                                          "tool_calls": [call]}}],
+        {"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": text}}],
         "usage": {"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120,
                   "cost": {"input_tokens_cost_nanodollars": 1_000_000, "output_tokens_cost_nanodollars": 500_000}}}
 
@@ -41,37 +39,49 @@ def ask(client, **kw):
     return asyncio.run(go())
 
 
-def test_reply_is_parsed_with_cost_thinking_and_provider_extras():
+def test_reply_is_parsed_with_cost_and_thinking():
     seen = []
 
     def handler(req):
         seen.append((str(req.url), json.loads(req.content)))
-        return httpx.Response(200, json=reply("<think>\nblock first\n</think>\nok", args={"plan": "x"},
-                                              extra={"extra_content": {"google": {"thought_signature": "abc"}}}))
+        return httpx.Response(200, json=reply("<think>\nblock first\n</think>\nok", args={"plan": "x"}))
     r = ask(llm(handler))
     url, body = seen[0]
     assert url == "https://proxy.test/models/openapi/chat/completions"
-    assert body["tool_choice"] == "required" and body["max_tokens"] == 16384 and "reasoning_effort" not in body
+    assert set(body) == {"model", "messages", "max_tokens"} and body["max_tokens"] == 16384   # no native tools
     assert (r.content, r.reasoning) == ("ok", "block first")
     assert r.tool_calls[0].name == "end_turn" and r.tool_calls[0].arguments == {"plan": "x"}
     assert r.cost == pytest.approx(0.0015) and r.prompt_tokens == 100
-    # Gemini rejects the next request unless its thought signature comes back
-    assert r.raw_message["tool_calls"][0]["extra_content"]["google"]["thought_signature"] == "abc"
 
 
-def test_claude_is_not_forced_to_call_tools():
-    client = kaggle.KaggleLLM("anthropic/claude-haiku-5-5", api_key="k", base_url="https://proxy.test")
-    assert client._request([], TOOLS, hurry=False)["tool_choice"] == "auto"
+def test_conversation_is_sent_as_text():
+    out = kaggle.text_messages([
+        {"role": "system", "content": "rules"}, {"role": "user", "content": "board"},
+        {"role": "assistant", "content": '{"tool": "move", "arguments": {}}'},
+        {"role": "tool", "tool_call_id": "1", "content": "moved"}, {"role": "user", "content": "hurry"}], TOOLS)
+    assert [m["role"] for m in out] == ["system", "user", "assistant", "user"]
+    assert out[0]["content"].startswith("rules") and '"tool": "end_turn"' in out[0]["content"]
+    assert out[3]["content"] == "TOOL RESULT:\nmoved\n\nhurry"
 
 
-def test_refused_options_are_dropped_and_not_sent_again():
+@pytest.mark.parametrize("text,content,expected", [
+    ('Go.\n{"tool": "move", "arguments": {"x": 1}}', "Go.", [("move", {"x": 1})]),
+    ('```json\n{"tool": "end_turn", "arguments": {"plan": "a {b} c"}}\n```', "", [("end_turn", {"plan": "a {b} c"})]),
+    ('{"tool": "block"} then {"tool": "pass_ball", "arguments": {}}', "then", [("block", {}), ("pass_ball", {})]),
+    ("I would {move} there", "I would {move} there", []),
+    ('{"tool": "move", "arguments": {"x": ', '{"tool": "move", "arguments": {"x":', [])])
+def test_text_calls(text, content, expected):
+    rest, calls = kaggle.parse_text_calls(text)
+    assert rest == content and [(c.name, c.arguments) for c in calls] == expected
+
+
+def test_low_effort_is_not_asked_for_again_once_refused():
     bodies = []
 
     def handler(req):
-        body = json.loads(req.content)
-        bodies.append(body)
-        if "tool_choice" in body:
-            return httpx.Response(400, json={"error": {"message": "tool_choice is not supported"}})
+        bodies.append(json.loads(req.content))
+        if "reasoning_effort" in bodies[-1]:
+            return httpx.Response(400, json={"error": {"message": "reasoning_effort is not supported"}})
         return httpx.Response(200, json=reply())
     client = llm(handler)
 
@@ -80,9 +90,8 @@ def test_refused_options_are_dropped_and_not_sent_again():
             await client.chat([{"role": "user", "content": "hi"}], TOOLS, hurry=True)
         await client.aclose()
     asyncio.run(go())
-    assert ["tool_choice" in b for b in bodies] == [True, False, False]
-    assert all(b["reasoning_effort"] == "low" and b["max_tokens"] == 2048 for b in bodies)
-    assert client.tool_choice == "auto"
+    assert ["reasoning_effort" in b for b in bodies] == [True, False, False]
+    assert all(b["max_tokens"] == 2048 for b in bodies)
 
 
 @pytest.mark.parametrize("status,infra", [(401, True), (402, True), (403, True), (404, False), (429, True), (500, False)])
@@ -148,8 +157,8 @@ def test_house_model_plays_the_other_side_and_its_cost_is_counted(tmp_path, monk
     def handler(req):
         body = json.loads(req.content)
         asked.append(body["model"])
-        names = [t["function"]["name"] for t in body["tools"]]
-        return httpx.Response(200, json=reply(name="end_turn" if "end_turn" in names else names[0], args={
+        name = "end_turn" if '"tool": "end_turn"' in body["messages"][0]["content"] else "reflect"
+        return httpx.Response(200, json=reply(name=name, args={
             "plan": "hold", "prediction": "they run", "notes": "unchanged"}))
     monkeypatch.setattr(kaggle, "KaggleLLM", lambda model, **kw: real(
         model, api_key="k", base_url="https://proxy.test", transport=httpx.MockTransport(handler)))
@@ -172,3 +181,16 @@ def test_a_failed_game_is_not_scored(tmp_path, monkeypatch):
         transport=httpx.MockTransport(lambda req: httpx.Response(403, json={"error": {"message": "quota exhausted"}}))))
     with pytest.raises(kaggle.KaggleRunError, match="quota exhausted"):
         kaggle.play("acme/model", games=1, turns_per_half=1, log=lambda *_: None)
+
+
+def test_a_game_stops_when_the_house_model_is_unavailable(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    real = kaggle.KaggleLLM
+    monkeypatch.setattr(kaggle, "KaggleLLM", lambda model, **kw: real(
+        model, api_key="k", base_url="https://proxy.test", max_retries=0,
+        transport=httpx.MockTransport(lambda req: httpx.Response(404, json={"error": {"message": "no such model"}}))))
+    lines = []
+    with pytest.raises(kaggle.KaggleRunError, match="away_model_unavailable"):
+        kaggle.play("rand/om", games=1, log=lines.append, house="acme/house",
+                    player={"name": "Random", "provider": "random", "delay": 0.05})
+    assert sum("home: turn-" in line for line in lines) <= 2     # not the eight turns of a whole game

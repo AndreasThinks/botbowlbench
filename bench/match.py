@@ -29,8 +29,7 @@ def make_llm(model_cfg: dict, seat, api_key: Optional[str]):
     if provider == "kaggle":    # Kaggle's Model Proxy, inside a Kaggle benchmark (see bench/kaggle.py)
         from bench.kaggle import KaggleLLM
         return KaggleLLM(model_cfg["model"], max_tokens=int(model_cfg.get("max_tokens") or 16384),
-                         hurry_max_tokens=int(model_cfg.get("last_chance_max_tokens") or 2048),
-                         tool_choice=model_cfg.get("tool_choice") or "auto")
+                         hurry_max_tokens=int(model_cfg.get("last_chance_max_tokens") or 2048))
     if not api_key:
         raise RuntimeError("OPENROUTER_API_KEY is not set")
     llm = OpenRouterLLM(model_cfg["model"], api_key,

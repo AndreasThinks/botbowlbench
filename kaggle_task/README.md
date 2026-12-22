@@ -20,6 +20,8 @@ kaggle benchmarks tasks run bot-bowl-vs-house-model -m <model> --wait
 - Defaults: 2 games (one seed, home and away) of 2 x 4 turns. That is enough to test the setup, not to rank models:
   raise `GAMES` for that. `BOTBOWL_GAMES` and `BOTBOWL_TURNS` override them for local runs.
 - A game cut short by Kaggle (quota, bad key, model unavailable) raises an error instead of returning a score.
+- Every model calls the tools as JSON text, not through the API's own tool calling: GPT-6.2 Sol refuses tools on Model
+  Proxy while it reasons, and forced tool calls switch Claude's thinking off.
 - Scores aren't comparable with the site's ratings: games are shorter, there is one opponent, and Kaggle chooses how
   models are served.
 

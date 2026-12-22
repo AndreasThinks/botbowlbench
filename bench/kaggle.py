@@ -4,7 +4,8 @@ opponent (a "house" model, or the scripted bot), over a few short games.
 
 Kaggle supplies the model calls through its Model Proxy, an OpenAI-compatible endpoint, so a seat gets
 :class:`KaggleLLM` instead of :class:`bench.llm.OpenRouterLLM`. The rest (prompts, tools, turn limits) is the
-normal harness. The task that Kaggle runs is ``kaggle_task/bot_bowl_task.py``.
+normal harness, except that tool calls travel as JSON text (see :func:`text_messages`). The task that Kaggle runs is
+``kaggle_task/bot_bowl_task.py``.
 
 ``kaggle_benchmarks`` is only imported by :func:`log_games`, so the module can be tested without it.
 """
@@ -18,9 +19,9 @@ import time
 import uuid
 import zipfile
 from collections import Counter
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
-from bench.llm import LLMError, LLMResponse, OpenRouterLLM, status_kind
+from bench.llm import LLMError, LLMResponse, OpenRouterLLM, ToolCall, status_kind
 
 REPLAY_FORMAT = 1
 
@@ -31,11 +32,69 @@ SCRIPTED_BOT = {"name": "Bot Bowl scripted bot", "provider": "botbowl", "bot": "
 SETTINGS = {
     "game_mode": 5, "team": "human", "turns_per_half": 4,
     "max_tool_calls_per_turn": 40, "turn_time_limit": 300, "last_chance_seconds": 45, "reply_time_limit": 0,
-    "max_output_tokens": 16384, "last_chance_max_tokens": 2048, "tool_choice": "required",
+    "max_output_tokens": 16384, "last_chance_max_tokens": 2048,
     "max_messages_per_turn": 2, "budget_usd_per_game": None,
 }
 
 _THINK_RE = re.compile(r"<think>\n?(.*?)\n?</think>\n*", re.S)
+
+
+TEXT_TOOLS = """\
+HOW TO CALL A TOOL
+Tool calls are plain text here. End every reply with a call, as a JSON object on its own line:
+{"tool": "<name>", "arguments": {<the tool's arguments>}}
+Its result comes back in the next message. Every such object in a reply is run, in order, so make one call at a time
+unless the next one doesn't depend on the result, and never write a result yourself.
+
+TOOLS
+"""
+
+
+def text_messages(messages: List[dict], tools: List[dict]) -> List[dict]:
+    """The harness's conversation without the API's own tool calling: tools are described in the system prompt, calls
+    are part of the assistant's text and results are user messages.
+
+    Every model plays this way, because native tool calling isn't neutral on Model Proxy (checked 2026-12-22):
+    GPT-6.2 Sol refuses tools while it reasons, and forcing a call switches Claude's thinking off."""
+    listing = "\n".join(json.dumps({"tool": t["function"]["name"], "description": t["function"].get("description", ""),
+                                    "arguments": t["function"].get("parameters") or {}}) for t in tools)
+    out = []
+    for m in messages:
+        role, content = m["role"], m.get("content") or ""
+        if role == "system":
+            content = f"{content}\n\n{TEXT_TOOLS}{listing}"
+        elif role == "tool":
+            role, content = "user", f"TOOL RESULT:\n{content}"
+        elif role == "assistant":
+            content = content or "(empty reply)"     # some APIs refuse an empty turn
+        if out and role == "user" and out[-1]["role"] == "user":    # and some refuse two user turns in a row
+            out[-1] = {"role": "user", "content": f"{out[-1]['content']}\n\n{content}"}
+        else:
+            out.append({"role": role, "content": content})
+    return out
+
+
+def parse_text_calls(text: str) -> Tuple[str, List[ToolCall]]:
+    """Splits a reply into its ``{"tool": ..., "arguments": ...}`` objects, in order, and the text around them."""
+    decoder, calls, rest, done, i = json.JSONDecoder(), [], [], 0, text.find("{")
+    while i >= 0:
+        end = i + 1
+        try:
+            obj, end = decoder.raw_decode(text, i)
+        except ValueError:
+            obj = None
+        if isinstance(obj, dict) and isinstance(obj.get("tool"), str):
+            args = obj.get("arguments") or {}
+            ok = isinstance(args, dict)
+            calls.append(ToolCall(id=f"text_{uuid.uuid4().hex[:8]}", name=obj["tool"], arguments=args if ok else {},
+                                  raw_arguments=json.dumps(args),
+                                  parse_error=None if ok else "arguments must be a JSON object"))
+            rest.append(text[done:i])
+            done = end
+        i = text.find("{", end)
+    rest.append(text[done:])
+    # a call is often wrapped in a code block, which is empty once the call is taken out
+    return re.sub(r"```(?:json)?\s*```", "", "".join(rest)).strip(), calls
 
 
 class KaggleRunError(RuntimeError):
@@ -45,12 +104,9 @@ class KaggleRunError(RuntimeError):
 class KaggleLLM:
     """A chat backend for Kaggle's Model Proxy (OpenAI-compatible), with the interface SeatDriver expects."""
 
-    # Request options a model may refuse with HTTP 400, in the order they are given up.
-    OPTIONAL = ("reasoning_effort", "tool_choice")
-
     def __init__(self, model: str, api_key: Optional[str] = None, base_url: Optional[str] = None,
-                 max_tokens: int = 16384, hurry_max_tokens: int = 2048, tool_choice: str = "required",
-                 timeout: float = 280.0, max_retries: int = 4, transport=None):
+                 max_tokens: int = 16384, hurry_max_tokens: int = 2048, timeout: float = 280.0,
+                 max_retries: int = 4, transport=None):
         import httpx
         import openai
 
@@ -62,12 +118,9 @@ class KaggleLLM:
         self.model = model
         self.max_tokens = max_tokens
         self.hurry_max_tokens = hurry_max_tokens
-        # Forcing a tool call switches Claude's thinking off (as on OpenRouter, see models.yaml): Sonnet 5 wrote 37
-        # tokens when forced and 838 of thinking on auto (Model Proxy, 2026-12-22). Auto is the site's rule for it too.
-        self.tool_choice = "auto" if model.startswith("anthropic/") else tool_choice
         self.timeout = timeout
         self.max_retries = max_retries
-        self.refused = set()    # options this model refused, not sent again
+        self.low_effort = True      # a hurried call asks for low effort, until the model refuses the option
         self.min_throughput = None
         self.reasoning_requested = False    # every model thinks at its own default effort
         self.reasoning_listed = None
@@ -79,23 +132,11 @@ class KaggleLLM:
         await self.client.close()
 
     def _request(self, messages: List[dict], tools: List[dict], hurry: bool) -> dict:
-        body = {"model": self.model, "messages": messages, "tools": tools, "tool_choice": self.tool_choice,
+        body = {"model": self.model, "messages": text_messages(messages, tools),
                 "max_tokens": self.hurry_max_tokens if hurry else self.max_tokens}
-        if hurry:
+        if hurry and self.low_effort:
             body["reasoning_effort"] = "low"
-        return {k: v for k, v in body.items() if k not in self.refused}
-
-    def _give_up_option(self, body: dict, error: str) -> bool:
-        """After an HTTP 400: stop sending the option it names, or else the next optional one. False if none is left."""
-        left = [k for k in self.OPTIONAL if k in body]
-        if not left:
-            return False
-        option = next((k for k in left if k in error), left[0])
-        self.refused.add(option)
-        del body[option]
-        if option == "tool_choice":
-            self.tool_choice = "auto"   # what the API does without the option; read by the health record
-        return True
+        return body
 
     async def chat(self, messages: List[dict], tools: List[dict], deadline: Optional[float] = None,
                    hurry: bool = False) -> LLMResponse:
@@ -114,8 +155,9 @@ class KaggleLLM:
                                **({"deadline": True} if deadline is not None else {"timeout": True}))
             except self._openai.APIStatusError as e:
                 status, last = e.status_code, f"Model Proxy HTTP {e.status_code}: {e.message[:500]}"
-                if status == 400 and self._give_up_option(body, e.message):
-                    continue    # the same request without the refused option, at once
+                if status == 400 and body.pop("reasoning_effort", None):
+                    self.low_effort = False
+                    continue    # the same request without it, at once
                 info = {"kind": status_kind(status), "status": status}
                 if status < 500 and status not in (408, 409, 429):
                     # a bad key or an empty quota is our problem and must not be scored against the model
@@ -149,7 +191,10 @@ class KaggleLLM:
         cost = usage.get("cost")
         if isinstance(cost, dict):
             usage["cost"] = sum(int(cost.get(f"{k}_tokens_cost_nanodollars") or 0) for k in ("input", "output")) / 1e9
-        return OpenRouterLLM._parse(data, latency)
+        resp = OpenRouterLLM._parse(data, latency)
+        resp.raw_message = {"role": "assistant", "content": resp.content}     # sent back as the model wrote it
+        resp.content, resp.tool_calls = parse_text_calls(resp.content)
+        return resp
 
 
 def find_model(name: str, available) -> str:
@@ -188,8 +233,14 @@ def play(model: str, games: int = 2, seed: int = 1, log=print, player: Optional[
         # unique, since the same model may be run again on the same seeds; ends in the side (see conversations)
         match_id = f"kaggle-{safe_name}-{match_seed}-{uuid.uuid4().hex[:8]}-{side}"
         events, started = [], time.time()
+
+        def stop_if_unavailable(kind, payload):
+            # such a game can't be scored: don't spend the other side's quota on the rest of it
+            if kind == "system" and str(payload.get("text", "")).startswith("Model unavailable"):
+                runner.session.abort()
+
         runner = MatchRunner(match_id, home, away, settings, seed=match_seed,
-                             transcript=True, event_sink=_progress(log, side, events))
+                             transcript=True, event_sink=_progress(log, events, stop_if_unavailable))
         r = runner.run()
         other = "away" if side == "home" else "home"
         save_replay(runner, r, events, side, started, house)
@@ -202,9 +253,11 @@ def play(model: str, games: int = 2, seed: int = 1, log=print, player: Optional[
         results.append({"match_id": runner.match_id, "side": side, "seed": match_seed,
                         "scored": r[f"{side}_score"], "conceded": r[f"{other}_score"],
                         "margin": r[f"{side}_score"] - r[f"{other}_score"], "minutes": round(r["duration"] / 60, 1),
-                        **{k: stats.get(k) or 0 for k in ("llm_calls", "prompt_tokens", "completion_tokens", "cost",
+                        **{k: stats.get(k) or 0 for k in ("llm_calls", "prompt_tokens", "completion_tokens",
+                                                     "reasoning_tokens", "no_tool_replies", "cost",
                                                      "turns", "turnovers", "invalid_tool_calls", "forced_actions")},
-                        "opponent_cost": r[f"{other}_stats"].get("cost") or 0})
+                        **{f"opponent_{k}": r[f"{other}_stats"].get(k) or 0
+                           for k in ("llm_calls", "reasoning_tokens", "no_tool_replies", "cost")}})
         log(f"game {i + 1}/{games} ({side}): {results[-1]}")
     return results
 
@@ -243,14 +296,15 @@ def save_replay(runner, result: dict, events: List[dict], side: str, started: fl
     return path
 
 
-def _progress(log, side: str, events: List[dict]):
+def _progress(log, events: List[dict], check):
     """Event sink: keeps every event for the replay and prints the main ones."""
     def sink(match_id, who, kind, payload):
         events.append({"ts": time.time(), "side": who, "kind": kind, "payload": payload})
-        if kind == "error" or (kind == "system" and who in (None, side)):
-            log(f"[{match_id}] {payload.get('text')}")
-        elif kind == "episode" and who == side and payload.get("our_turn"):
-            log(f"[{match_id}] {payload['key']}")
+        if kind in ("error", "system"):
+            log(f"[{match_id}] {who or 'game'}: {payload.get('text')}")
+        elif kind == "episode" and payload.get("our_turn"):
+            log(f"[{match_id}] {who}: {payload['key']}")
+        check(kind, payload)
     return sink
 
 
@@ -300,10 +354,8 @@ def log_games(llm, results: List[dict]):
                         if m["role"] != "assistant":
                             actors.user.send(m["content"])
                     reply, usage = step["response"], step["usage"]
-                    calls = [f"-> {c['function']['name']}({c['function']['arguments']})"
-                             for c in reply["message"].get("tool_calls") or []]
                     chat.append(messages.Message(
-                        "\n".join(filter(None, [reply["content"], *calls])), sender=llm,
+                        reply["message"]["content"], sender=llm,
                         _meta={"input_tokens": usage["prompt_tokens"], "output_tokens": usage["completion_tokens"],
                                # one total: the split between input and output isn't kept in the transcript
                                "output_tokens_cost_nanodollars": round(usage["cost"] * 1e9),
