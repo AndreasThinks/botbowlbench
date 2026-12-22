@@ -22,3 +22,13 @@ kaggle benchmarks tasks run bot-bowl-vs-house-model -m <model> --wait
 - A game cut short by Kaggle (quota, bad key, model unavailable) raises an error instead of returning a score.
 - Scores aren't comparable with the site's ratings: games are shorter, there is one opponent, and Kaggle chooses how
   models are served.
+
+## Replays
+
+Each game is saved as `botbowl-data/replays/<match_id>.zip` in the run's output, also when it couldn't be scored
+(`admissible: false`). `kaggle benchmarks tasks download bot-bowl-vs-house-model` fetches them. Inside:
+
+- `match.json`: `format` (1), names, model ids, `scored_side`, `house_model` (null: the scripted bot), `git_sha`, score, seed, turns per half, times, stats and `meta`
+- `frames.bin` and `timeline.json`: the site's own `.frames` and `.timeline.json` files (`bench/storage.py`)
+- `events.jsonl`: the match feed, one `{ts, side, kind, payload}` per line, as in the site's `events` table
+- `transcript.jsonl.gz`: the full transcript (`bench/transcript.py`)

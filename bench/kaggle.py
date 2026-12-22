@@ -9,15 +9,20 @@ normal harness. The task that Kaggle runs is ``kaggle_task/bot_bowl_task.py``.
 ``kaggle_benchmarks`` is only imported by :func:`log_games`, so the module can be tested without it.
 """
 import asyncio
+import json
 import logging
 import os
 import re
 import statistics
 import time
+import uuid
+import zipfile
 from collections import Counter
 from typing import List, Optional
 
 from bench.llm import LLMError, LLMResponse, OpenRouterLLM, status_kind
+
+REPLAY_FORMAT = 1
 
 SCRIPTED_BOT = {"name": "Bot Bowl scripted bot", "provider": "botbowl", "bot": "scripted",
             "module": "examples.scripted_bot_example", "max_tool_calls_per_turn": 200}
@@ -180,10 +185,14 @@ def play(model: str, games: int = 2, seed: int = 1, log=print, player: Optional[
         side, match_seed = ("home", "away")[i % 2], seed + i // 2
         home, away = (me, opponent) if side == "home" else (opponent, me)
         safe_name = re.sub(r"[^A-Za-z0-9.-]+", "-", model)
-        runner = MatchRunner(f"kaggle-{safe_name}-{match_seed}-{side}", home, away, settings, seed=match_seed,
-                             transcript=True, event_sink=_progress(log, side))
+        # unique, since the same model may be run again on the same seeds; ends in the side (see conversations)
+        match_id = f"kaggle-{safe_name}-{match_seed}-{uuid.uuid4().hex[:8]}-{side}"
+        events, started = [], time.time()
+        runner = MatchRunner(match_id, home, away, settings, seed=match_seed,
+                             transcript=True, event_sink=_progress(log, side, events))
         r = runner.run()
         other = "away" if side == "home" else "home"
+        save_replay(runner, r, events, side, started, house)
         if not r["meta"]["admissible"]:
             cause = (r["infra_error"] or r["error"] or runner.drivers[side].crashed or runner.drivers[other].crashed
                      or "see the log")
@@ -200,8 +209,44 @@ def play(model: str, games: int = 2, seed: int = 1, log=print, player: Optional[
     return results
 
 
-def _progress(log, side: str):
+def replay_dir() -> str:
+    from bench import config
+
+    d = os.path.join(config.data_dir(), "replays")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def save_replay(runner, result: dict, events: List[dict], side: str, started: float,
+                house: Optional[str] = None) -> str:
+    """One finished game as ``replays/<match_id>.zip``, with all the site needs to show it (kaggle_task/README.md)."""
+    from bench.storage import pack_frames
+    from bench.transcript import transcript_path
+
+    match = {"format": REPLAY_FORMAT, "source": "kaggle", "match_id": runner.match_id, "scored_side": side,
+             "house_model": house, "git_sha": result["meta"]["harness"]["git_sha"],
+             "home_name": runner.home_cfg["name"], "away_name": runner.away_cfg["name"],
+             "home_model": runner.home_cfg.get("model"), "away_model": runner.away_cfg.get("model"),
+             "seed": runner.seed, "turns_per_half": runner.session.game.config.rounds,
+             "started_at": started, "finished_at": time.time(), "frames": len(runner.session.frames),
+             "admissible": result["meta"]["admissible"],
+             **{k: result[k] for k in ("home_score", "away_score", "winner", "duration", "error", "home_stats",
+                                       "away_stats", "meta")}}
+    path = os.path.join(replay_dir(), f"{runner.match_id}.zip")
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("match.json", json.dumps(match, default=str))
+        z.writestr("frames.bin", pack_frames(runner.session.frames), zipfile.ZIP_STORED)   # already compressed
+        z.writestr("timeline.json", json.dumps(runner.session.timeline, separators=(",", ":")))
+        z.writestr("events.jsonl", "".join(json.dumps(e, default=str) + "\n" for e in events))
+        if os.path.exists(transcript_path(runner.match_id)):
+            z.write(transcript_path(runner.match_id), "transcript.jsonl.gz", zipfile.ZIP_STORED)
+    return path
+
+
+def _progress(log, side: str, events: List[dict]):
+    """Event sink: keeps every event for the replay and prints the main ones."""
     def sink(match_id, who, kind, payload):
+        events.append({"ts": time.time(), "side": who, "kind": kind, "payload": payload})
         if kind == "error" or (kind == "system" and who in (None, side)):
             log(f"[{match_id}] {payload.get('text')}")
         elif kind == "episode" and who == side and payload.get("our_turn"):

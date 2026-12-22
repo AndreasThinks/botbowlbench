@@ -2,13 +2,14 @@
 import asyncio
 import json
 import time
+import zipfile
 
 import httpx
 import pytest
 
 pytest.importorskip("openai")
 
-from bench import kaggle  # noqa: E402
+from bench import kaggle, storage  # noqa: E402
 from bench.driver import DriverLimits, system_prompt  # noqa: E402
 from bench.llm import LLMError  # noqa: E402
 from bench.session import GameSession  # noqa: E402
@@ -113,6 +114,23 @@ def test_short_games_play_the_given_turns_and_say_so(tmp_path, monkeypatch):
     calls = kaggle.conversations(results[1]["match_id"])
     assert calls and "2 turns per half, 2 halves" in calls[0]["messages"][0]["content"]
     assert sum(len(c["steps"]) for c in calls) == results[1]["llm_calls"]
+
+
+def test_each_game_is_saved_as_a_replay_the_site_can_play(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    r, = kaggle.play("rand/om", games=1, turns_per_half=2, log=lambda *_: None,
+                     player={"name": "Random", "provider": "random"})
+    with zipfile.ZipFile(tmp_path / "replays" / f"{r['match_id']}.zip") as z:
+        assert set(z.namelist()) == {"match.json", "frames.bin", "timeline.json", "events.jsonl", "transcript.jsonl.gz"}
+        match, timeline = json.loads(z.read("match.json")), json.loads(z.read("timeline.json"))
+        events = [json.loads(line) for line in z.read("events.jsonl").splitlines()]
+        (tmp_path / "frames").mkdir()
+        (tmp_path / "frames" / "copy.frames").write_bytes(z.read("frames.bin"))
+    assert (match["home_name"], match["scored_side"], match["home_score"]) == ("Random", "home", r["scored"])
+    frames = storage.load_frames("copy")     # read back by the site's own loader
+    assert len(frames) == match["frames"] == len(timeline) > 10
+    assert json.loads(storage.frame_json(frames[-1]))["state"]["game_over"]
+    assert {"system", "tool", "play"} <= {e["kind"] for e in events}
 
 
 def test_house_model_is_found_by_its_short_name():
