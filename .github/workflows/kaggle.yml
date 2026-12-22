@@ -3,7 +3,8 @@ name: Kaggle benchmark task
 # Pushes the Kaggle Community Benchmark task (private until published) and/or runs it on the given models.
 # Every push also runs the task with Kaggle's default model, which costs quota if that model has games left to play.
 # A run's games count for later runs once the artifact's results.jsonl is committed as kaggle_task/results.jsonl.
-# Needs the KAGGLE_API_TOKEN repository secret. Logs of this public repo are public: never print the token here.
+# Needs the KAGGLE_API_TOKEN and ADMIN_TOKEN (the site's) repository secrets. Logs of this public repo are
+# public: never print them here.
 on:
   workflow_dispatch:
     inputs:
@@ -73,6 +74,13 @@ jobs:
       run: |
         pip install -q numpy
         python -m bench.kaggle_pool out && mkdir -p out && cp kaggle_task/results.jsonl out/
+    - name: Upload the replays to the site (again for older runs, which changes nothing)
+      if: always()
+      env:
+        ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+      run: |
+        pip install -q requests
+        python -m bench kaggle-import out --url https://botbowlbench.com
     - uses: actions/upload-artifact@v4
       if: always()
       with:
