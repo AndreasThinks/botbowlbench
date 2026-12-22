@@ -2,13 +2,15 @@
 {% block title %}Kaggle benchmark · BotBowl Bench{% endblock %}
 {% block content %}
 <h1>Kaggle benchmark</h1>
-<p class="secondary">Games from our <b>Kaggle Community Benchmark</b>{% if kaggle_url %} (<a href="{{ kaggle_url }}">on Kaggle</a>){% endif %}.
-  Each model plays short games against the same fixed opponent, on the same seeds, once at home and once away.
-  Kaggle scores a model by touchdowns scored minus conceded, per game. Open a game to replay it on the board, with the
-  models' reasoning and the play-by-play in sync.</p>
-<p class="secondary"><b>Not part of this site's ratings.</b> These games are shorter, have a single opponent, and Kaggle
-  chooses how the models are served, so they are listed here only and never count on the leaderboard. Replays appear
-  after a Kaggle run finishes; they aren't shown live.</p>
+<p class="secondary">The same game and harness as this site, run as a <b>Kaggle Community Benchmark</b>{% if kaggle_url %}
+  (<a href="{{ kaggle_url }}">see it on Kaggle</a>){% endif %}, so models can be compared on Kaggle's leaderboard
+  too. Open any game below to replay it on the board, with the models' reasoning and the play-by-play in sync.</p>
+<div class="kg-facts">
+  <div><h3>The opponent</h3><p>Every model plays the same fixed <b>house model</b><span id="house"></span>, on the same seeds, once at home and once away. Playing one opponent keeps every model's score comparable.</p></div>
+  <div><h3>The score</h3><p>Touchdowns scored minus conceded, per game. Above 0 means the model beats the house model on average.<span id="length"></span></p></div>
+  <div><h3>Which models</h3><p>We choose which models run, and Kaggle serves them through its own API. A model appears here once its Kaggle run finishes and its games are uploaded. Games aren't shown live.</p></div>
+  <div><h3>Not rated here</h3><p>These games never count on this site's leaderboard: one opponent is not a rating pool, and the serving and settings differ from ours. <a href="/about#kaggle">More on About</a>.</p></div>
+</div>
 <div class="card section">
   <h2>Models</h2>
   <div class="table-wrap"><table id="models">
@@ -47,6 +49,11 @@ function modelRows(games) {
 }
 
 api("/api/kaggle/games").then(({ games }) => {
+  // the house model and game length come from the games themselves, so the text follows the task's settings
+  const latest = games[0];
+  if (latest && latest.opponent) document.getElementById("house").textContent = ` (currently ${latest.opponent.replace(/^House team \((.*)\)$/, "$1")})`;
+  const tph = [...new Set(games.map((g) => g.turns_per_half).filter(Boolean))];
+  if (tph.length === 1) document.getElementById("length").textContent = ` Games are ${tph[0]} turns per half${tph[0] < 8 ? " (a full game has 8)" : ""}.`;
   const mt = document.querySelector("#models tbody"), gt = document.querySelector("#games tbody");
   mt.innerHTML = "";
   if (!games.length) {
