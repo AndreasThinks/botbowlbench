@@ -55,10 +55,24 @@ jobs:
                             extra=sorted(k for k, v in m.items() if v and k not in ("role", "content", "tool_calls")))
             except Exception as e:
                 return f"{type(e).__name__}: {str(e)[:250]}"
-        jobs = [(m, ch, ef) for m in ("anthropic/claude-sonnet-5@default", "openai/gpt-5.4-nano-2026-03-17", "google/gemini-3-flash-preview")
-                for ch in ("required", "auto") for ef in (None, "medium")]
-        with ThreadPoolExecutor(4) as ex:
-            for j, r in zip(jobs, ex.map(lambda j: ask(*j), jobs)):
-                print(*j, "=>", json.dumps(r) if isinstance(r, dict) else r)
+        N = "openai/gpt-5.4-nano-2026-03-17"
+        try:
+            c.chat.completions.create(model=N, messages=[{"role": "user", "content": q}], tools=[tool], reasoning_effort="medium")
+        except Exception as e:
+            print("=> full", str(e)[:1200])
+        rt = {"type": "function", **tool["function"]}
+        for ch in ("required", "auto"):
+            for ef in (None, "medium"):
+                kw = {"reasoning": {"effort": ef}} if ef else {}
+                try:
+                    r = c.responses.create(model=N, input=q, tools=[rt], tool_choice=ch, max_output_tokens=8000, **kw)
+                    print("=> responses", ch, ef, r.usage, [o.type for o in r.output])
+                except Exception as e:
+                    print("=> responses", ch, ef, type(e).__name__, str(e)[:400])
+        try:
+            r = c.chat.completions.create(model=N, messages=[{"role": "user", "content": q + " Reply only with JSON {n: ...}"}], reasoning_effort="medium")
+            print("=> plain chat", r.usage, r.choices[0].message.content[:100])
+        except Exception as e:
+            print("=> plain chat", str(e)[:400])
         P
         python /tmp/probe.py
