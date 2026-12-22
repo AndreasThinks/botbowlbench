@@ -1905,13 +1905,20 @@ def test_touchdown_frame_recorded(tmp_path, monkeypatch):
     """Each touchdown gets its own frame: the scorer still on the pitch with the ball, and the new score."""
     import zlib
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
-    runner = MatchRunner("t-td", SCRIPTED, RANDOM, {})
-    result = runner.run()
-    assert result["error"] is None
-    frames = [json.loads(zlib.decompress(f)) for f in runner.session.frames]
-    scores = [(f["state"]["home_team"]["state"]["score"], f["state"]["away_team"]["state"]["score"]) for f in frames]
-    goals = [i for i in range(1, len(frames)) if scores[i] != scores[i - 1]]
-    assert len(goals) == result["home_score"] + result["away_score"] > 0
+    # scripted vs random usually scores, but now and then a game ends 0-0 (about 1 in 10, even seeded): play
+    # until one has a touchdown, checking every game's frames against its score
+    for attempt in range(4):
+        runner = MatchRunner(f"t-td-{attempt}", SCRIPTED, RANDOM, {})
+        result = runner.run()
+        assert result["error"] is None
+        frames = [json.loads(zlib.decompress(f)) for f in runner.session.frames]
+        scores = [(f["state"]["home_team"]["state"]["score"], f["state"]["away_team"]["state"]["score"])
+                  for f in frames]
+        goals = [i for i in range(1, len(frames)) if scores[i] != scores[i - 1]]
+        assert len(goals) == result["home_score"] + result["away_score"]
+        if goals:
+            break
+    assert goals, "four scripted-vs-random games without a touchdown"
     for i in goals:
         f = frames[i]
         assert any("scored a Touchdown" in t for t in f["bench"]["log"])
