@@ -391,7 +391,7 @@ def _check_game(checks: Checks, r: dict, entry: dict, salt: str, league: set) ->
         return None
     other = "away" if side == "home" else "home"
     opponent = kaggle_pool.key(m.get(f"{other}_model") or kaggle_pool.SCRIPTED)
-    ok = checks.add(f"{label}: opponent is a league model", opponent in league, opponent)
+    ok = checks.add(f"{label}: opponent is one of our benchmark's models", opponent in league, opponent)
     ok &= checks.add(f"{label}: dice from the first salt", c.get("salt") == salt and
                      m.get("seed") == kaggle_pool.seed(ekey, opponent, salt), f"seed {m.get('seed')}")
     harness = (m.get("meta") or {}).get("harness") or {}
@@ -400,7 +400,7 @@ def _check_game(checks: Checks, r: dict, entry: dict, salt: str, league: set) ->
                      version.PROTOCOL_VERSION, f"commit {m.get('git_sha')}, protocol {harness.get('protocol_version')}")
     settings = (m.get("meta") or {}).get("settings") or {}
     tph = kaggle_pool_turns()
-    ok &= checks.add(f"{label}: league game settings, no chat",
+    ok &= checks.add(f"{label}: the benchmark's game settings, no chat",
                      m.get("turns_per_half") == tph and settings.get("max_messages_per_turn") == 0
                      and str(settings.get("game_mode")) == "5" and settings.get("team") == "human",
                      f"{m.get('turns_per_half')} turns a half, chat {settings.get('max_messages_per_turn')}")
@@ -484,7 +484,7 @@ def verify(entry_id: str, source=None, league: Optional[set] = None) -> dict:
         model = ((run or {}).get("modelVersion") or {}).get("slug")
         task = ((run or {}).get("taskVersion") or {}).get("name")
         checks.add("Kaggle recorded a completed run of the entry task",
-                   state == "BENCHMARK_TASK_RUN_STATE_COMPLETED" and task == "bot-bowl-community-entry",
+                   state == "BENCHMARK_TASK_RUN_STATE_COMPLETED" and task == "bot-bowl-bench-entry",
                    f"{task}: {state}")
         if kind(entry) in ("prompt", "bot+model"):
             checks.add("Kaggle ran the registered model",
@@ -493,7 +493,7 @@ def verify(entry_id: str, source=None, league: Optional[set] = None) -> dict:
         opponents = [_check_game(checks, r, entry, first, league) for r in games]
         played = sorted((o, (r["match"].get("community") or {}).get("side")) for o, r in zip(opponents, games) if o)
         distinct = {o for o, _ in played}
-        checks.add(f"{GAMES} games: {kaggle_pool.OPPONENTS} league opponents, each home and away",
+        checks.add(f"{GAMES} games: {kaggle_pool.OPPONENTS} benchmark opponents, each home and away",
                    len(games) == GAMES and len(distinct) == kaggle_pool.OPPONENTS and len(set(played)) == GAMES,
                    f"{len(games)} games against {len(distinct)} opponents")
         if checks.failed:

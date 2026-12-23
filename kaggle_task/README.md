@@ -84,8 +84,8 @@ site the notebook's address. An entry is one of:
 
 How they are run and checked:
 
-- The entry plays as `<model>+<entry>` (`bot+<entry>` for a bot without a model) against 5 league models spread across the ratings, home and away, with its notes
-  in the system prompt, if any, and chat turned off. Its games never reach `results.jsonl` or the league.
+- The entry plays as `<model>+<entry>` (`bot+<entry>` for a bot without a model) against 5 of the benchmark's models
+  spread across the ratings, home and away, with its notes in the system prompt, if any, and chat turned off. Its games never reach `results.jsonl` or the league.
 - At the start of a run the notebook asks the site for a salt, which goes into every game's dice seed. Every request is
   counted, and only the first salt's games can be verified.
 - The site verifies from Kaggle's own copies (`kaggle kernels pull/output <owner>/<notebook>/<version>`), never from an

@@ -1,5 +1,5 @@
 # %% [markdown]
-# # Bot Bowl community entry
+# # BotBowl Bench: community entry
 #
 # Your entry coaches a team of a turn-based, dice-driven football board game. It is one of these:
 #
@@ -7,7 +7,7 @@
 # - **your own model**, such as a fine-tune, from a public Hugging Face repository, served on this notebook's GPU,
 # - **your own bot**: Python code that picks the moves, on its own or asking a Kaggle model.
 #
-# It plays 10 short games against five models of the Bot Bowl league, spread across the league's ratings, home and
+# It plays 10 short games against five models of BotBowl Bench on Kaggle, spread across their ratings, home and
 # away. The games run on your own Kaggle quota, the opponents' side included.
 #
 # **How to enter:** register at [botbowlbench.com/community](https://botbowlbench.com/community). The site gives you
@@ -63,9 +63,9 @@ import kaggle_benchmarks as kbench
 from bench import kaggle, kaggle_pool
 
 
-@kbench.task(name="bot-bowl-community-entry",
-             description="A community entry in the Bot Bowl league: strategy notes for a model, an entrant's own model "
-                         "or their bot plays 10 short games against league models. Score: Elo-scale rating with its "
+@kbench.task(name="bot-bowl-bench-entry",
+             description="A community entry in BotBowl Bench: strategy notes for a model, an entrant's own model "
+                         "or their bot plays 10 short games against its models. Score: Elo-scale rating with its "
                          "95% range. https://botbowlbench.com/community")
 def bot_bowl_community_entry(llm) -> tuple[float, float]:
     seat = kaggle.entry_seat(MODEL, BOT, llm.model)     # stops here if this notebook can't play the entry

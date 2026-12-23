@@ -103,9 +103,9 @@ def run_entry(tmp_path, entry, salt, name="run"):
     fixtures = [(o, s) for o in OPPONENTS for s in ("home", "away")]
     kaggle.play(MODEL, fixtures, log=lambda *_: None, seats=seats(),
                 entry={"id": entry["id"], "strategy": entry["strategy"], "salt": salt})
-    (out / "bot-bowl-community-entry-run_id_Run_1_acme_model.run.json").write_text(json.dumps({
+    (out / "bot-bowl-bench-entry-run_id_Run_1_acme_model.run.json").write_text(json.dumps({
         "state": "BENCHMARK_TASK_RUN_STATE_COMPLETED", "modelVersion": {"slug": MODEL},
-        "taskVersion": {"name": "bot-bowl-community-entry"}}))
+        "taskVersion": {"name": "bot-bowl-bench-entry"}}))
     return out
 
 
@@ -371,7 +371,7 @@ def test_a_bot_entry_is_verified_and_shown_as_a_bot(site, bots, tmp_path, monkey
                 entry={"id": "my-bot", "strategy": "", "salt": salt, "seat": seat})
     (out / "x.run.json").write_text(json.dumps({
         "state": "BENCHMARK_TASK_RUN_STATE_COMPLETED", "modelVersion": {"slug": "google/gemini-3.8-flash"},
-        "taskVersion": {"name": "bot-bowl-community-entry"}}))
+        "taskVersion": {"name": "bot-bowl-bench-entry"}}))
     monkeypatch.setenv("DATA_DIR", data_dir)
     fake = FakeKaggle()
     fake.add(community.code_cells(text), out)

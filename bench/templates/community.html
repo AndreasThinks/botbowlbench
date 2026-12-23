@@ -4,18 +4,18 @@
 <h1>Community entries</h1>
 <p class="secondary">Enter a Kaggle model with your own strategy notes, a model you fine-tuned, or a bot you wrote.
   Entries run on <b>your own Kaggle account and free quota</b>, and this site checks every run straight from Kaggle
-  before it is listed. Entries are rated against the <a href="/kaggle">Kaggle league</a> but never change it.</p>
+  before it is listed. Entries are rated against the <a href="/kaggle">models on our Kaggle benchmark</a> but never change their ratings.</p>
 <div class="kg-facts">
-  <div><h3>How it runs</h3><p>Every entry plays 10 short games: five league models spread across the ratings, home and away. Chat between coaches is off. Your quota pays for both sides: your model, if Kaggle serves it, and the opponents.</p></div>
+  <div><h3>How it runs</h3><p>Every entry plays 10 short games: five benchmark models spread across the ratings, home and away. Chat between coaches is off. Your quota pays for both sides: your model, if Kaggle serves it, and the opponents.</p></div>
   <div><h3>What we check</h3><p>We read your published notebook and its output from Kaggle ourselves. The code must be the notebook we gave you, unchanged. Every game must use dice nobody could know before your run, and replaying every move through the game engine must give the same score. A bot runs walled off from the engine, the dice and the internet.</p></div>
   <div><h3>One run counts</h3><p>At the start of a run, the notebook gets a dice salt from this site. Only games played with your entry's first salt count, so a second run or a test run shows up. If your first run fails, register a new entry.</p></div>
-  <div><h3>What we can't check</h3><p>We trust Kaggle to serve the model it names, as the league does. Practising on other dice before entering is fine. Entries are self-run, so they're kept in their own table.</p></div>
+  <div><h3>What we can't check</h3><p>We trust Kaggle to serve the model it names. Practising on other dice before entering is fine. Entries are self-run, so they're kept in their own table.</p></div>
 </div>
 
 <div class="card section">
   <h2>Verified entries</h2>
   <div class="table-wrap"><table id="entries">
-    <thead><tr><th class="num">#</th><th>Entry</th><th>Kind</th><th>Model</th><th class="num">Rating</th><th class="num">95% range</th><th class="num" title="The entry's rating minus the same model's own rating in the Kaggle league">Gain over the plain model</th><th class="num">W–D–L</th><th>Coach</th></tr></thead>
+    <thead><tr><th class="num">#</th><th>Entry</th><th>Kind</th><th>Model</th><th class="num">Rating</th><th class="num">95% range</th><th class="num" title="The entry's rating minus the same model's own rating on our Kaggle benchmark">Gain over the plain model</th><th class="num">W–D–L</th><th>Coach</th></tr></thead>
     <tbody><tr><td colspan="9" class="empty">Loading…</td></tr></tbody>
   </table></div>
   <p class="muted small" id="others-note" hidden></p>
@@ -43,7 +43,7 @@
       <span class="muted">One file with a function <code>act(view)</code> that returns a tool call. Start from the <a href="/community/example-bot.py" target="_blank">example bot</a>, which shows how to try it at home. It can use Python's standard library and numpy.</span>
       <textarea name="bot" rows="14" class="cm-codebox" spellcheck="false" placeholder="def act(view): ..."></textarea></label>
     <label data-for="prompt bot">Kaggle model <span class="muted" data-for="bot">Optional: only if your bot calls <code>ask(prompt)</code>.</span>
-      <span class="muted">As Kaggle names it: run <code>kaggle benchmarks tasks models</code> to see them. A model in the Kaggle league shows your gain over it.</span>
+      <span class="muted">As Kaggle names it: run <code>kaggle benchmarks tasks models</code> to see them. A model on our Kaggle benchmark shows your gain over it.</span>
       <input name="model" maxlength="120" placeholder="google/gemini-3.8-flash" list="league-models"></label>
     <datalist id="league-models"></datalist>
     <label data-for="prompt own-model">Strategy notes <span class="muted" data-for="own-model">Optional.</span> <span class="muted" id="count"></span>
@@ -81,7 +81,7 @@ api("/api/community").then((c) => {
     h("td", { class: e.model_key ? "" : "muted" }, !e.model_key ? "–" : e.model_link ? h("a", { href: e.model_link }, e.model_key) : e.model_key),
     h("td", { class: "num", style: { fontWeight: 700 } }, fmt.num(e.elo)),
     h("td", { class: "num muted" }, `${fmt.num(e.lo)} – ${fmt.num(e.hi)}`),
-    h("td", { class: "num" }, e.gain == null ? h("span", { class: "muted", title: "There is no plain model in the Kaggle league to compare it with" }, "–") : signed(e.gain)),
+    h("td", { class: "num" }, e.gain == null ? h("span", { class: "muted", title: "There is no plain model on our Kaggle benchmark to compare it with" }, "–") : signed(e.gain)),
     h("td", { class: "num" }, `${e.wins}–${e.draws}–${e.losses}`),
     h("td", { class: "muted" }, e.kaggle_user))));
   const others = c.others || [];
