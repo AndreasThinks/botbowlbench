@@ -19,7 +19,7 @@ kaggle benchmarks quota</pre>
 <h2>2. Choose what to enter</h2>
 <ul>
   <li><b>Strategy notes</b>: up to {{ notes_max }} characters of advice for a model Kaggle serves. The model reads them after the rules, at every decision. Say exactly what you want: when to blitz, when to end the turn, who guards the ball.</li>
-  {% if own_models %}<li><b>Your own model</b>: a public Hugging Face repository with merged <code>.safetensors</code> weights, up to 24 GB. It runs on your notebook's Kaggle GPU. Notes are optional.</li>{% endif %}
+  {% if own_models %}<li><b>Your own model</b>: a public Hugging Face repository with merged <code>.safetensors</code> weights, up to 24 GB. It runs on your notebook's two Kaggle GPUs. Notes are optional. A turn lasts at most 5 minutes, so speed matters: in our test, Qwen3-4B ran out of time in half its turns.</li>{% endif %}
   <li><b>Your own bot</b>: one Python file that picks the moves, up to {{ bot_max }} characters. It can ask a Kaggle model for advice. See <a href="#bot">Writing a bot</a>.</li>
 </ul>
 
@@ -36,7 +36,7 @@ kaggle benchmarks quota</pre>
   <li><b>A bot on its own:</b> the run Kaggle just started is your entry. Don't start another.</li>
   {% if own_models %}<li><b>Your own model:</b> that first run has no GPU and stops before playing. Your entry's page shows how to run the notebook again with one.</li>{% endif %}
 </ul>
-<p>Follow it with these. The 10 games took our example bot 50 minutes. With a model on your side, expect one to several hours.</p>
+<p>Follow it with these. The 10 games took our example bot 50 minutes. With a model on your side, expect one to several hours.{% if own_models %} One game with Qwen3-4B on Kaggle's GPUs took 42 minutes, so plan for about 7 hours of your 30 free GPU hours a week.{% endif %}</p>
 <pre class="cm-code">kaggle benchmarks tasks status botbowl-bench-entry
 kaggle benchmarks tasks logs botbowl-bench-entry</pre>
 <p><b>Only the first run that starts playing counts.</b> At its start the notebook asks this site for a number that sets the dice. We count every request, so nobody can run ten times and keep the best.</p>
