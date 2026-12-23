@@ -5,17 +5,17 @@ name: Kaggle new models
 # that would cost too much, or keeps failing, is parked in a GitHub issue instead.
 #
 # Off until the repository variable KAGGLE_AUTO_ADD is set to "on" (Settings > Secrets and variables > Actions >
-# Variables). "Run workflow" with "dry run" ticked shows what it would do, at no cost. Optional variables change the
-# limits: MAX_NEW_PER_MONTH (4), MAX_MODEL_USD (25), MIN_DAILY (9), MIN_MONTHLY (20).
+# Variables). "Run workflow" does a real run; with "Only show what it would do" ticked it costs nothing. Optional
+# variables change the limits: MAX_NEW_PER_MONTH (4), MAX_MODEL_USD (25), MIN_DAILY (9), MIN_MONTHLY (20).
 on:
   schedule:
-    - cron: "23 */3 * * *"
+    - cron: "47 */3 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
         description: Only show what it would do
         type: boolean
-        default: true
+        default: false
 
 permissions:
   contents: read

@@ -5,7 +5,7 @@ name: Kaggle games to the site
 # the run has ended, so a run's games arrive together.
 on:
   schedule:
-    - cron: "7,37 * * * *"
+    - cron: "11,41 * * * *"
   workflow_dispatch:
 
 permissions:
