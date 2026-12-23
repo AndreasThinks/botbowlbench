@@ -125,7 +125,7 @@ if (OPEN) {
 }
 
 function download(id, text) {
-  const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: "text/x-python" })), download: `bot-bowl-entry-${id}.py` });
+  const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: "text/x-python" })), download: `botbowl-bench-${id}.py` });
   document.body.append(a); a.click(); a.remove();
 }
 </script>

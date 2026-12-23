@@ -10,8 +10,9 @@
   <p class="muted small">Only this browser knows your entry's token. Keep the notebook file: it holds the token too. Stuck? See <a href="/community/guide">the guide</a>.</p>
   <ol class="cm-steps">
     <li><b>Get your notebook.</b> It downloaded when you registered. <button class="btn" type="button" id="redownload">Download it again</button></li>
-    <li><b>Push it to Kaggle as a benchmark task</b>, with your Kaggle API token set up:
+    <li><b>Push it to Kaggle as a benchmark task</b>, signed in to your Kaggle account:
       <pre class="cm-code">pip install kaggle
+kaggle auth login
 kaggle benchmarks tasks push botbowl-bench-entry -f <span id="file"></span></pre></li>
     <li data-for="prompt bot+model"><b>Run it once</b> with the model you registered. Only this first run counts:
       <pre class="cm-code">kaggle benchmarks tasks run botbowl-bench-entry -m <span id="model"></span> --wait</pre>
@@ -84,7 +85,7 @@ function load() {
     const mine = token && ["registered", "rejected", "checking"].includes(e.status);
     document.getElementById("steps").hidden = !mine;
     document.querySelectorAll("#steps [data-for]").forEach((el) => { el.hidden = !el.dataset.for.split(" ").includes(e.kind); });
-    document.getElementById("file").textContent = `bot-bowl-entry-${ID}.py`;
+    document.getElementById("file").textContent = `botbowl-bench-${ID}.py`;
     document.getElementById("model").textContent = e.model;
     const list = document.getElementById("checks");
     list.innerHTML = "";
@@ -126,7 +127,7 @@ load();
 
 document.getElementById("redownload").addEventListener("click", () => {
   post(`/api/community/entries/${encodeURIComponent(ID)}/notebook`, { token }).then((r) => r.text()).then((text) => {
-    const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: "text/x-python" })), download: `bot-bowl-entry-${ID}.py` });
+    const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: "text/x-python" })), download: `botbowl-bench-${ID}.py` });
     document.body.append(a); a.click(); a.remove();
   });
 });

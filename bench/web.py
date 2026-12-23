@@ -836,7 +836,7 @@ def create_app(start_scheduler: bool = True) -> Flask:
         except PermissionError:
             abort(403)
         return Response(community.render(entry), mimetype="text/x-python", headers={
-            "Content-Disposition": f"attachment; filename=bot-bowl-entry-{entry_id}.py"})
+            "Content-Disposition": f"attachment; filename=botbowl-bench-{entry_id}.py"})
 
     @app.route("/api/community/entries/<entry_id>/salt", methods=["POST"])
     def api_community_salt(entry_id):
