@@ -98,6 +98,11 @@ def enabled() -> bool:
     return os.environ.get("COMMUNITY_ENTRIES", "").lower() in ("1", "true", "yes", "on")
 
 
+def own_models_open() -> bool:
+    """Entrants' own models can register too (COMMUNITY_OWN_MODELS=1). Off until one has played on Kaggle's GPUs."""
+    return os.environ.get("COMMUNITY_OWN_MODELS", "").lower() in ("1", "true", "yes", "on")
+
+
 def full_git_sha() -> str:
     """The whole commit id of the running code, which the notebook fetches."""
     for var in ("RAILWAY_GIT_COMMIT_SHA", "SOURCE_COMMIT", "GIT_COMMIT", "GITHUB_SHA"):
@@ -192,6 +197,8 @@ def register(name: str, kaggle_user: str, model: str, strategy: str, bot: str = 
     bot, weights = (bot or "").replace("\r\n", "\n").strip(), (weights or "").strip()
     if bot and (weights or strategy):
         raise EntryError("A bot takes a Kaggle model to ask, or none: no strategy notes and no model of your own.")
+    if weights and not own_models_open():
+        raise EntryError("Models of your own can't be entered yet.")
     if weights and model:
         raise EntryError("Give either a Kaggle model or a model of your own, not both.")
     if not (weights or bot and not model) and not MODEL_RE.match(model):
@@ -613,5 +620,5 @@ def configured() -> Dict[str, bool]:
                                                                and os.environ.get("KAGGLE_KEY"))
                       or os.path.exists(os.path.expanduser("~/.kaggle/kaggle.json"))
                       or os.path.exists(os.path.expanduser("~/.kaggle/access_token")))
-    return {"open": enabled(), "kaggle": has_kaggle}
+    return {"open": enabled(), "kaggle": has_kaggle, "own_models": own_models_open()}
 

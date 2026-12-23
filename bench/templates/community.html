@@ -2,7 +2,7 @@
 {% block title %}Community entries · BotBowl Bench{% endblock %}
 {% block content %}
 <h1>Community entries</h1>
-<p class="secondary">Enter a Kaggle model with your own strategy notes, a model you fine-tuned, or a bot you wrote.
+<p class="secondary">Enter a Kaggle model with your own strategy notes{% if own_models %}, a model you fine-tuned,{% endif %} or a bot you wrote.
   Entries run on <b>your own Kaggle account and free quota</b>, and this site checks every run straight from Kaggle
   before it is listed. Entries are rated against the <a href="/kaggle">models on our Kaggle benchmark</a> but never change their ratings.</p>
 <div class="kg-facts">
@@ -34,7 +34,7 @@
     <fieldset class="cm-kinds">
       <legend>What are you entering?</legend>
       <label><input type="radio" name="kind" value="prompt" checked> <span><b>Strategy notes</b> for a model Kaggle serves</span></label>
-      <label><input type="radio" name="kind" value="own-model"> <span><b>Your own model</b>, such as a fine-tune</span></label>
+      {% if own_models %}<label><input type="radio" name="kind" value="own-model"> <span><b>Your own model</b>, such as a fine-tune</span></label>{% endif %}
       <label><input type="radio" name="kind" value="bot"> <span><b>Your own bot</b>: Python code that picks the moves</span></label>
     </fieldset>
     <label data-for="own-model">Your model on Hugging Face <span class="muted">A public repository with merged .safetensors weights, up to 24 GB. We pin its current commit. It runs on Kaggle's free GPUs, so smaller models answer faster.</span>
@@ -48,7 +48,7 @@
     <datalist id="league-models"></datalist>
     <label data-for="prompt own-model">Strategy notes <span class="muted" data-for="own-model">Optional.</span> <span class="muted" id="count"></span>
       <textarea name="strategy" rows="9" placeholder="Advice for your model: how to set up, when to blitz, how to protect the ball carrier..."></textarea></label>
-    <p class="muted small">Your notes, model or code become public with your entry, in your published notebook and here. Notes can't hold links.</p>
+    <p class="muted small">Your {% if own_models %}notes, model or code{% else %}notes or code{% endif %} become public with your entry, in your published notebook and here. Notes can't hold links.</p>
     <p class="cm-error" id="register-error" hidden></p>
     <button class="btn primary" type="submit">Register and get my notebook</button>
   </form>

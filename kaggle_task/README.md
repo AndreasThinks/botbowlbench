@@ -91,4 +91,5 @@ How they are run and checked:
 - The site verifies from Kaggle's own copies (`kaggle kernels pull/output <owner>/<notebook>/<version>`), never from an
   upload: the code cells must equal the notebook it gave out, Kaggle's run record must name the registered model, and
   every game's recorded actions (`actions.json` in each replay) are replayed through the engine to confirm its score.
-- The server needs `COMMUNITY_ENTRIES=1` to take registrations and Kaggle credentials (`KAGGLE_API_TOKEN`) to verify.
+- The server needs `COMMUNITY_ENTRIES=1` to take registrations, `COMMUNITY_OWN_MODELS=1` to take entrants' own models too,
+  and Kaggle credentials (`KAGGLE_API_TOKEN`) to verify.

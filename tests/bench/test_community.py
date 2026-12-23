@@ -395,6 +395,11 @@ def test_registering_bots_and_own_models(site, monkeypatch):
 
     def tries(**kw):
         return c.post("/api/community/entries", json={"name": "abc", "kaggle_user": "coach", **kw})
+    page = c.get("/community").data.decode()
+    assert 'value="bot"' in page and 'value="own-model"' not in page
+    assert "can't be entered yet" in tries(weights="me/m").json["error"]     # closed unless switched on
+    monkeypatch.setenv("COMMUNITY_OWN_MODELS", "1")
+    assert 'value="own-model"' in c.get("/community").data.decode()
     for bad in [{"bot": "def act(view"}, {"bot": "x = 1"}, {"bot": EXAMPLE_BOT, "strategy": "notes"},
                 {"bot": "#" * 60_001}, {"weights": "me/m", "model": MODEL}, {}]:
         assert tries(**bad).status_code == 400, bad
