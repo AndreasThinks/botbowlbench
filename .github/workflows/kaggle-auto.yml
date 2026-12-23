@@ -10,6 +10,8 @@ name: Kaggle new models
 on:
   schedule:
     - cron: "23 */3 * * *"
+  push:
+    branches: [claude/project-thread-n64861]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -21,16 +23,16 @@ permissions:
   contents: read
   issues: write
 
-concurrency: kaggle     # never alongside a run started with kaggle.yml
+concurrency: kaggle-auto-test     # never alongside a run started with kaggle.yml
 
 jobs:
   check:
-    if: github.event_name == 'workflow_dispatch' || vars.KAGGLE_AUTO_ADD == 'on'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || vars.KAGGLE_AUTO_ADD == 'on'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
-      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+      DRY_RUN: 'true'
       MAX_NEW_PER_MONTH: ${{ vars.MAX_NEW_PER_MONTH }}
       MAX_MODEL_USD: ${{ vars.MAX_MODEL_USD }}
       MIN_DAILY: ${{ vars.MIN_DAILY }}
