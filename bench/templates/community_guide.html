@@ -8,7 +8,7 @@
 
 <h2>1. What you need</h2>
 <ul>
-  <li>A <a href="https://www.kaggle.com">Kaggle</a> account. Your entry's games use its free model quota. The opponents cost about $2 of quota for the 10 games, plus your own model's calls: about $5 for one priced like Gemini 3.8 Flash, cents for a small one, nothing for a bot that asks no model.</li>
+  <li>A <a href="https://www.kaggle.com">Kaggle</a> account. Your entry's games use its free model quota. The opponents cost about $1.50 of quota for the 10 games, plus your own model's calls: about $5 for one priced like Gemini 3.8 Flash, cents for a small one, nothing for a bot that asks no model.</li>
   <li>Python 3.11 or newer on your computer, for Kaggle's command line tool:
     <pre class="cm-code">pip install kaggle
 kaggle auth login
@@ -36,7 +36,7 @@ kaggle benchmarks quota</pre>
   <li><b>A bot on its own:</b> the run Kaggle just started is your entry. Don't start another.</li>
   {% if own_models %}<li><b>Your own model:</b> that first run has no GPU and stops before playing. Your entry's page shows how to run the notebook again with one.</li>{% endif %}
 </ul>
-<p>Follow it with these. Expect 10 games to take from one to several hours, depending on the models.</p>
+<p>Follow it with these. The 10 games took our example bot 50 minutes. With a model on your side, expect one to several hours.</p>
 <pre class="cm-code">kaggle benchmarks tasks status botbowl-bench-entry
 kaggle benchmarks tasks logs botbowl-bench-entry</pre>
 <p><b>Only the first run that starts playing counts.</b> At its start the notebook asks this site for a number that sets the dice. We count every request, so nobody can run ten times and keep the best.</p>
