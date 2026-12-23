@@ -136,7 +136,7 @@ def import_replay(data: bytes, extra: Optional[dict] = None) -> dict:
     r = _read(data)
     gid = r["match"]["match_id"]
     s = summary(r, extra)
-    if s["admissible"] and (s.get("task") == kaggle_pool.TASK or s.get("community")):
+    if s["admissible"] and (s.get("task") in kaggle_pool.TASKS or s.get("community")):
         try:
             # a community entry's game (bench/community.py) is rated apart from the league, never in it
             s["community_pool" if s.get("community") else "pool"] = kaggle_pool.row(r["match"])

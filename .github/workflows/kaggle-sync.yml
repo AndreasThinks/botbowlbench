@@ -26,7 +26,7 @@ jobs:
     - name: Download the finished runs
       env:
         KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
-      run: kaggle benchmarks tasks download bot-bowl-league -o out && mkdir -p out
+      run: kaggle benchmarks tasks download botbowl-bench -o out && mkdir -p out
     - name: Upload the new games
       env:
         ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}

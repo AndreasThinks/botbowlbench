@@ -1,6 +1,6 @@
 name: Kaggle new models
 
-# Checks every three hours whether Kaggle offers a model the league doesn't have yet, and runs it (10 games) when the
+# Checks every three hours whether Kaggle offers a model the benchmark doesn't have yet, and runs it (10 games) when the
 # free quota allows: see bench/kaggle_auto.py for the limits. kaggle-sync.yml then uploads its games as usual. A model
 # that would cost too much, or keeps failing, is parked in a GitHub issue instead.
 #
@@ -52,8 +52,8 @@ jobs:
     - name: Start the run (the games are uploaded by kaggle-sync.yml once it ends)
       if: env.action == 'run' && env.DRY_RUN != 'true'
       run: |
-        kaggle benchmarks tasks run bot-bowl-league -m "$slug"
-        title="Kaggle: $model joined the league"
+        kaggle benchmarks tasks run botbowl-bench -m "$slug"
+        title="Kaggle: $model joined BotBowl Bench"
         if [ -z "$(gh issue list --state all --search "in:title \"$title\"" --json number --jq '.[].number')" ]; then
           gh issue create --title "$title" --body "$(jq -r .summary decision.json)
 

@@ -1,5 +1,5 @@
 """
-Adds models that Kaggle starts offering to the Kaggle league, within the free quota (.github/workflows/kaggle-auto.yml).
+Adds models that Kaggle starts offering to the benchmark, within the free quota (.github/workflows/kaggle-auto.yml).
 
 Each check makes one decision: run one model, or wait. A new model plays its usual 10 games (bench/kaggle_pool.py).
 A run can't be told to stop at a budget, so the limits are on when one may start:
