@@ -1,4 +1,5 @@
 """Community entries (bench/community.py): registration, the entry notebook, replay checks and verification."""
+import ast
 import json
 import os
 import shutil
@@ -422,6 +423,14 @@ def test_registering_bots_and_own_models(site, monkeypatch):
     monkeypatch.setattr(own_model, "gpus", lambda: 0)
     with pytest.raises(kaggle.KaggleRunError, match="GPU"):     # the run Kaggle makes on push has none
         kaggle.entry_seat(pin, "", "google/gemini-3.8-flash")
+
+
+def test_the_notebook_fits_kaggles_limits():
+    from bench import community
+    task = ast.parse(open(community.TEMPLATE).read())
+    description, = [k.value.value for n in ast.walk(task) if isinstance(n, ast.keyword) for k in [n]
+                    if k.arg == "description"]
+    assert len(description) <= 255      # Kaggle refuses a longer one
 
 
 def test_salted_seeds_are_too_wide_to_guess():

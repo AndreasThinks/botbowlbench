@@ -64,9 +64,9 @@ from bench import kaggle, kaggle_pool
 
 
 @kbench.task(name="bot-bowl-community-entry",
-             description="A community entry in the Bot Bowl league: a model with its coach's strategy notes, the "
-                         "entrant's own model or their bot plays 10 short games against league models. Score: Elo-scale rating with its 95% range. "
-                         "Entries and replays: https://botbowlbench.com/community")
+             description="A community entry in the Bot Bowl league: strategy notes for a model, an entrant's own model "
+                         "or their bot plays 10 short games against league models. Score: Elo-scale rating with its "
+                         "95% range. https://botbowlbench.com/community")
 def bot_bowl_community_entry(llm) -> tuple[float, float]:
     seat = kaggle.entry_seat(MODEL, BOT, llm.model)     # stops here if this notebook can't play the entry
     # the dice of every game depend on a salt the site hands out now, so they can't be known before the run
