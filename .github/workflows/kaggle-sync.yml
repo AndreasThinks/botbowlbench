@@ -1,11 +1,10 @@
 name: Kaggle games to the site
 
-# Uploads the games of finished Kaggle runs that the site doesn't have yet, however the runs were started. The site then
+# By hand only: the site does this itself every half hour (bench/kaggle_jobs.py). Uploads the games of finished Kaggle
+# runs that the site doesn't have yet, however the runs were started. The site then
 # rates them, and the next Kaggle run reads them back (bench/kaggle_pool.py). Kaggle only hands out a run's files once
 # the run has ended, so a run's games arrive together.
 on:
-  schedule:
-    - cron: "7,37 * * * *"
   workflow_dispatch:
 
 permissions:

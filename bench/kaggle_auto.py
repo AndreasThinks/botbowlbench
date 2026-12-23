@@ -1,5 +1,6 @@
 """
-Adds models that Kaggle starts offering to the benchmark, within the free quota (.github/workflows/kaggle-auto.yml).
+Adds models that Kaggle starts offering to the benchmark, within the free quota. The site runs this
+(bench/kaggle_jobs.py).
 
 Each check makes one decision: run one model, or wait. A new model plays its usual 10 games (bench/kaggle_pool.py).
 A run can't be told to stop at a budget, so the limits are on when one may start:
@@ -12,7 +13,7 @@ A run can't be told to stop at a budget, so the limits are on when one may start
   unless its stored games show the whole set would cost more than ``MAX_MODEL_USD``: it is then parked for a person.
 - a model whose runs keep failing is parked too.
 
-Models offered before the workflow existed are listed in ``kaggle_task/models.json`` and left alone, with any in its
+Models offered before this existed are listed in ``kaggle_task/models.json`` and left alone, with any in its
 ``skip`` list. Every limit can be changed by an environment variable of the same name.
 """
 import datetime as dt
@@ -34,7 +35,7 @@ MAX_NEW_PER_MONTH = int(_env("MAX_NEW_PER_MONTH", 4))
 MIN_DAILY = _env("MIN_DAILY", 9.0)          # of $10: the day's quota is (nearly) untouched
 MIN_MONTHLY = _env("MIN_MONTHLY", 20.0)     # of $100: kept for runs started by hand
 MAX_MODEL_USD = _env("MAX_MODEL_USD", 25.0)  # a model's 10 games, both sides
-SYNC_MINUTES = _env("SYNC_MINUTES", 75)     # kaggle-sync.yml uploads finished runs' games every half hour
+SYNC_MINUTES = _env("SYNC_MINUTES", 10)     # finished runs' games are imported just before each check
 MAX_FAILED_RUNS = 2                         # that added no game, before a model is parked
 
 
@@ -124,12 +125,17 @@ def _if_quota(out, quota, model, why):
     return out("run", why, model)
 
 
-def gather(task: str = pool.TASK):
-    """Kaggle's models, the task's runs and the quota, through the kaggle package (pinned in the workflow)."""
+def connect():
     from kaggle.api.kaggle_api_extended import KaggleApi
 
     api = KaggleApi()
     api.authenticate()
+    return api
+
+
+def gather(task: str = pool.TASK, api=None):
+    """Kaggle's models, the task's runs and the quota, through the kaggle package."""
+    api = api or connect()
     quota = {}
     for b in api.benchmarks_quota().quota_balances or []:
         period = api._format_refill_period(b.refill_period).lower()
@@ -163,19 +169,16 @@ def summary(d: dict, quota: dict) -> str:
     return "\n".join(lines)
 
 
-def main(argv: List[str]) -> int:
+def main() -> int:
+    """Print what the site would do now, without doing it."""
     offered, runs, quota = gather()
     with open(MODELS_FILE) as f:
         listed = json.load(f)
     results = pool.load(turns_per_half=4, more=pool.fetch())
     d = decide(offered, results, runs, quota, listed)
-    text = summary(d, quota)
-    print(text)
-    if argv:
-        with open(argv[0], "w") as f:
-            json.dump({**d, "summary": text}, f)
+    print(summary(d, quota))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

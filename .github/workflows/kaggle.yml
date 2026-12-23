@@ -2,7 +2,7 @@ name: Kaggle benchmark task
 
 # Pushes the Kaggle Community Benchmark task (private until published) and/or runs it on the given models.
 # Every push also runs the task with Kaggle's default model, which costs quota if that model has games left to play.
-# A push replaces the task's runs, and only the latest version's runs can be downloaded: let kaggle-sync.yml fetch the
+# A push replaces the task's runs, and only the latest version's runs can be downloaded: let the site fetch the
 # games of any run started by hand before pushing.
 # Needs the KAGGLE_API_TOKEN and ADMIN_TOKEN (the site's) repository secrets. Logs of this public repo are
 # public: never print them here.

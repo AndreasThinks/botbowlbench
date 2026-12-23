@@ -20,6 +20,7 @@
 </div>
 <div class="card section">
   <h2>Games</h2>
+  <p class="secondary" id="status" hidden></p>
   <div class="table-wrap"><table id="games">
     <thead><tr><th>Played</th><th class="num">Away</th><th class="num">Score</th><th>Home</th><th class="num">Length</th><th></th></tr></thead>
     <tbody></tbody>
@@ -31,6 +32,15 @@
 const { h, api, fmt } = BB;
 const when = (t) => { const d = t ? new Date(t * 1000) : null;
   return d ? d.toLocaleDateString() + " " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "–"; };
+
+api("/api/kaggle/status").then((s) => {
+  if (!s.checked_at) return;
+  const lines = [s.ok ? `Last checked Kaggle for new games: ${when(s.checked_at)}.` : `The check at ${when(s.checked_at)} didn't finish. It runs again within half an hour.`];
+  if (s.models) lines.push({ run: `Now adding ${s.models.model}.`, park: `${s.models.model} is on hold: ${s.models.reason}.` }[s.models.action] || `No model added: ${s.models.reason}.`);
+  const p = document.getElementById("status");
+  p.textContent = lines.join(" ");
+  p.hidden = false;
+}).catch(() => {});
 
 Promise.all([api("/api/kaggle/ratings"), api("/api/kaggle/games")]).then(([rt, { games }]) => {
   const mt = document.querySelector("#models tbody"), gt = document.querySelector("#games tbody");

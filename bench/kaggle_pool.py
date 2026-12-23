@@ -6,7 +6,7 @@ later plays ``OPPONENTS`` models spread from the top to the bottom of the curren
 with the pool. Ratings are the site's Bradley-Terry fit (bench/ratings.py) over every stored game.
 
 A Kaggle run only sees its own games, so the site keeps them for all: a finished run's replays are uploaded to it
-(.github/workflows/kaggle-sync.yml), and the next run reads the results back from ``LIVE``. The first games are also in
+(bench/kaggle_jobs.py), and the next run reads the results back from ``LIVE``. The first games are also in
 ``kaggle_task/results.jsonl``. A run plays only the games that aren't stored yet. One that was cut short can therefore
 be finished by running it again, and running a model whose games are all there costs nothing and returns its rating in
 the current pool.
