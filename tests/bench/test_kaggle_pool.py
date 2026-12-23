@@ -86,12 +86,27 @@ def test_replays_are_added_once_and_only_if_scorable(tmp_path):
     path = str(tmp_path / "results.jsonl")
     assert [r["match_id"] for r in pool.add_replays(str(tmp_path), path)] == ["g0"]
     assert pool.add_replays(str(tmp_path), path) == []
-    stored, = pool.load(path, turns_per_half=4)
+    stored, = pool.load(4, path=path)
     assert (stored["home_model"], stored["away_model"], stored["home_cost"]) == ("a", pool.SCRIPTED, 0.25)
-    assert pool.load(path, turns_per_half=8) == []
+    assert pool.load(8, path=path) == []
+    assert len(pool.load(4, more=[stored, {**stored, "match_id": "new"}], path=path)) == 2     # no game twice
 
 
 def test_committed_results_load():
     results = pool.load()
     assert results and len({r["match_id"] for r in results}) == len(results)
     assert pool.table(results)
+
+
+def test_a_run_stops_when_the_stored_games_cannot_be_read(monkeypatch):
+    """Going on without them would pay to play them all again."""
+    requests = pytest.importorskip("requests")
+    calls = []
+
+    def get(url, timeout):
+        calls.append(url)
+        raise requests.ConnectionError("down")
+    monkeypatch.setattr(requests, "get", get)
+    with pytest.raises(RuntimeError, match="can't read the stored games"):
+        pool.fetch("https://site.test/results", tries=3, wait=0)
+    assert len(calls) == 3

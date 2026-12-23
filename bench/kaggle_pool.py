@@ -3,13 +3,13 @@ The Kaggle benchmark's rating pool: who a model plays, and the rating it gets.
 
 It works like the site's own ratings. The first models (``SEEDS``) all play each other, home and away. A model added
 later plays ``OPPONENTS`` models spread from the top to the bottom of the current ratings, so its cost doesn't grow
-with the pool. Ratings are the site's Bradley-Terry fit (bench/ratings.py) over every game in
-``kaggle_task/results.jsonl``.
+with the pool. Ratings are the site's Bradley-Terry fit (bench/ratings.py) over every stored game.
 
-A Kaggle run only sees its own games, so that file is how games carry over: after a run,
-``python -m bench.kaggle_pool <download folder>`` adds the run's games to it. A run plays only the games that are
-missing from the file. One that was cut short can therefore be finished by running it again, and running a model whose
-games are all there costs nothing and returns its rating in the current pool.
+A Kaggle run only sees its own games, so the site keeps them for all: a finished run's replays are uploaded to it
+(.github/workflows/kaggle-sync.yml), and the next run reads the results back from ``LIVE``. The first games are also in
+``kaggle_task/results.jsonl``. A run plays only the games that aren't stored yet. One that was cut short can therefore
+be finished by running it again, and running a model whose games are all there costs nothing and returns its rating in
+the current pool.
 
 Kaggle's games never mix with the site's: they are shorter and Kaggle serves the models.
 """
@@ -18,6 +18,7 @@ import json
 import os
 import re
 import sys
+import time
 import zipfile
 import zlib
 from typing import Dict, List, Optional, Tuple
@@ -25,6 +26,8 @@ from typing import Dict, List, Optional, Tuple
 from bench import ratings, version
 
 RESULTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "kaggle_task", "results.jsonl")
+LIVE = os.environ.get("BOTBOWL_POOL_URL", "https://botbowlbench.com/api/kaggle/results")
+TASK = "bot-bowl-league"        # only this Kaggle task's games count
 SCRIPTED = "scripted-bot"       # botbowl's own bot: free, always available, never run on Kaggle itself
 # Cheap models from different makers, spread over the site's ratings.
 SEEDS = [SCRIPTED, "gpt-6.2-sol", "gemini-3.8-flash", "gpt-6-luna", "claude-haiku-5-5", "gpt-oss-120b"]
@@ -36,13 +39,35 @@ def key(model: str) -> str:
     return re.sub(r"[@-]default$", "", model.split("/")[-1])
 
 
-def load(path: str = RESULTS, turns_per_half: Optional[int] = None) -> List[dict]:
-    """The stored games that can be rated together: this protocol, and games of the given length."""
+def read(path: Optional[str] = None) -> List[dict]:
+    """The games in the results file."""
+    path = path or RESULTS
     if not os.path.exists(path):
         return []
     with open(path) as f:
-        rows = [json.loads(line) for line in f if line.strip()]
-    return [r for r in rows if r["protocol"] == version.PROTOCOL_VERSION
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def fetch(url: str = LIVE, tries: int = 5, wait: float = 10.0) -> List[dict]:
+    """The games the site has. Raises if it can't be reached: without them a run would pay to play games again."""
+    import requests
+
+    for left in reversed(range(tries)):
+        try:
+            reply = requests.get(url, timeout=30)
+            reply.raise_for_status()
+            return reply.json()["results"]
+        except (requests.RequestException, ValueError, KeyError) as e:
+            if not left:
+                raise RuntimeError(f"can't read the stored games from {url}: {e}") from e
+            time.sleep(wait)
+
+
+def load(turns_per_half: Optional[int] = None, more=(), path: Optional[str] = None) -> List[dict]:
+    """The stored games that can be rated together: this protocol, and games of the given length. ``more`` are games
+    from elsewhere (the site) to add to those in the results file."""
+    rows = {r["match_id"]: r for r in [*read(path), *more]}
+    return [r for r in rows.values() if r["protocol"] == version.PROTOCOL_VERSION
             and turns_per_half in (None, r["turns_per_half"])]
 
 
@@ -102,13 +127,10 @@ def row(match: dict) -> dict:
             **{f"{s}_cost": round(match[f"{s}_stats"].get("cost") or 0, 4) for s in ("home", "away")}}
 
 
-def add_replays(folder: str, path: str = RESULTS) -> List[dict]:
+def add_replays(folder: str, path: Optional[str] = None) -> List[dict]:
     """Add the scorable games found anywhere under ``folder`` to the results file. Returns the new ones."""
-    old = []
-    if os.path.exists(path):
-        with open(path) as f:
-            old = [json.loads(line) for line in f if line.strip()]
-    known, new = {r["match_id"] for r in old}, []
+    path = path or RESULTS
+    known, new = {r["match_id"] for r in read(path)}, []
     for name in sorted(glob.glob(os.path.join(folder, "**", "replays", "*.zip"), recursive=True)):
         with zipfile.ZipFile(name) as z:
             match = json.loads(z.read("match.json"))
@@ -137,4 +159,4 @@ def show(results: List[dict]) -> str:
 if __name__ == "__main__":
     for folder in sys.argv[1:]:
         print(f"{len(add_replays(folder))} new games from {folder}")
-    print(show(load()))
+    print(show(load(more=fetch())))

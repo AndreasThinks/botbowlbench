@@ -1,0 +1,33 @@
+name: Kaggle games to the site
+
+# Uploads the games of finished Kaggle runs that the site doesn't have yet, however the runs were started. The site then
+# rates them, and the next Kaggle run reads them back (bench/kaggle_pool.py). Kaggle only hands out a run's files once
+# the run has ended, so a run's games arrive together.
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: kaggle-sync
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - run: pip install -q kaggle==2.2.6 numpy requests
+    - name: Download the finished runs
+      env:
+        KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      run: kaggle benchmarks tasks download bot-bowl-league -o out && mkdir -p out
+    - name: Upload the new games
+      env:
+        ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+      run: python -m bench kaggle-import out --url https://botbowlbench.com

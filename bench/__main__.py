@@ -89,8 +89,15 @@ def kaggle_replays(paths):
 
 def cmd_kaggle_import(args):
     found = list(kaggle_replays(args.paths))
+    if args.url and not args.force:     # leave out what the site already has
+        import requests
+        r = requests.get(args.url.rstrip("/") + "/api/kaggle/games?all=1", timeout=60)
+        r.raise_for_status()
+        there = {g["id"] for g in r.json()["games"]}
+        found = [(path, extra) for path, extra in found if os.path.basename(path)[:-len(".zip")] not in there]
     if not found:
-        sys.exit("No replay zips found.")
+        print("No new replays.")
+        return
     failed = 0
     for path, extra in found:
         if args.task:
@@ -143,6 +150,7 @@ def main(argv=None):
     k = sub.add_parser("kaggle-import", help="import replay zips from Kaggle benchmark runs (files or folders)")
     k.add_argument("paths", nargs="+")
     k.add_argument("--url", help="the site to post them to (needs ADMIN_TOKEN); without it, the local data dir")
+    k.add_argument("--force", action="store_true", help="with --url: also post replays the site already has")
     k.add_argument("--task", help="Kaggle task name, when the folder layout doesn't give it")
     k.set_defaults(run=cmd_kaggle_import)
     args = p.parse_args(argv)
