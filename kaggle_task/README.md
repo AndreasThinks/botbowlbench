@@ -40,6 +40,21 @@ python -m bench.kaggle_pool            # prints the current ratings
   Proxy while it reasons, and forced tool calls switch Claude's thinking off.
 - Scores aren't comparable with the site's ratings: games are shorter and Kaggle chooses how models are served.
 
+## New models
+
+`kaggle-auto.yml` checks every three hours for models Kaggle has started offering and runs one when the quota allows
+(`bench/kaggle_auto.py`). It is off until the repository variable `KAGGLE_AUTO_ADD` is `on`.
+
+- Only on a fresh daily quota ($9 of $10 left) and with $20 of the month kept back, one run at a time, at most 4 new
+  models a calendar month. A run spends at most one day's quota; a model cut short by it finishes on the next days
+  before another one starts.
+- From a model's first games it estimates the cost of all 10. Over $25, or after 2 runs that added no game, the model is
+  parked in a GitHub issue and nothing else is added until a person settles it. Each new model also gets a notice issue.
+- Models offered before it started are listed in `models.json` (`known`) and are only run by hand. Put a model in `skip`
+  to keep it out.
+- Repository variables `MAX_NEW_PER_MONTH`, `MAX_MODEL_USD`, `MIN_DAILY` and `MIN_MONTHLY` change the limits. "Run
+  workflow" with "dry run" shows the decision without running anything.
+
 ## Replays
 
 Each game is saved as `botbowl-data/replays/<match_id>.zip` in the run's output, also when it couldn't be scored
