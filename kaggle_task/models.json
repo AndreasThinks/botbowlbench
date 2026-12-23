@@ -1,0 +1,14 @@
+{
+  "about": "Kaggle models the daily auto-add workflow leaves alone (bench/kaggle_auto.py). 'known' were offered before it started (2026-12-23): add one by running it by hand. 'skip' are models it should never add.",
+  "known": [
+    "claude-haiku-4-5-20251001", "claude-haiku-5-5", "claude-opus-4-5-20251101", "claude-opus-4-6", "claude-opus-4-7",
+    "claude-opus-4-8", "claude-opus-5", "claude-opus-5-5", "claude-sonnet-4-6", "claude-sonnet-5", "claude-sonnet-5-5",
+    "gemini-3-flash-preview", "gemini-3.1-flash-lite-preview", "gemini-3.1-pro-preview", "gemini-3.5-flash-lite",
+    "gemini-3.6-flash", "gemini-3.8-flash", "gemini-4-argon", "gemini-4-hydrogen", "gemini-4-neon",
+    "gemma-4-26b-a4b-it", "gemma-4-31b-it", "gpt-5.4-2026-03-05", "gpt-5.4-mini-2026-03-17", "gpt-5.4-nano-2026-03-17",
+    "gpt-5.5-2026-04-23", "gpt-5.6-luna", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-6-astra", "gpt-6-luna", "gpt-6-sol",
+    "gpt-6.1-sol", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.3-astra", "gpt-oss-120b", "grok-4.5-0708", "grok-4.6",
+    "grok-4.7", "kimi-k3.1-pro"
+  ],
+  "skip": []
+}
