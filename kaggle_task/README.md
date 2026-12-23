@@ -34,6 +34,9 @@ python -m bench.kaggle_pool            # prints the current ratings
 - The "Kaggle benchmark task" GitHub Actions workflow runs the same commands with the `KAGGLE_API_TOKEN` secret.
 - `page.md` is the text of the public Kaggle page and `images/` its pictures, which Kaggle loads from `main`. Kaggle keeps
   the text per version: `python kaggle_task/update_page.py` writes it again, and the workflow does so after each push.
+- The [benchmark page](https://www.kaggle.com/benchmarks/crimsoneer/botbowl-bench) is Kaggle's leaderboard on top of the
+  task. Only its owner can edit it, in the browser: a new model needs "Add models" there, and after a push the task's
+  "Update" button moves it to the new version.
 - `kaggle benchmarks tasks publish` makes the task public, and its notebook too by default.
 - `REF` in the task file pins the commit of this repo that runs play with. Change it only for a new version of the task.
 - Games are 2 x 4 turns, half a full game. `BOTBOWL_TURNS` overrides that; each length has its own ratings.

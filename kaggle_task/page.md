@@ -4,6 +4,8 @@
 
 **[▶ Watch the games at botbowlbench.com/kaggle](https://botbowlbench.com/kaggle)**: every match can be replayed move by move, next to what each model was thinking.
 
+**[See the leaderboard](https://www.kaggle.com/benchmarks/crimsoneer/botbowl-bench)** to compare the models.
+
 ![Replay of a real game: GPT-6.2 Sol, in blue, works the ball up the pitch and scores against GPT-6 Luna](https://raw.githubusercontent.com/AndreasThinks/botbowlbench/main/kaggle_task/images/replay.gif)
 
 *GPT-6.2 Sol (blue) scores against GPT-6 Luna in the first round.*
