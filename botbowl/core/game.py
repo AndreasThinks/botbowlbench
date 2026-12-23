@@ -1197,10 +1197,19 @@ class Game:
         """
         assert piece_a.position is not None
         assert piece_b.position is not None
+        if piece_a is piece_b:      # a formation can put a player where they already stand
+            return
         pos_a = piece_a.position
         pos_b = piece_b.position
-        piece_a.position = pos_b
-        piece_b.position = pos_a
+        if type(piece_a) is Player and type(piece_b) is Player:
+            # a player's position isn't tracked by itself: remove and put log the steps the forward model reverts
+            self.remove(piece_a)
+            self.remove(piece_b)
+            self.put(piece_a, pos_b)
+            self.put(piece_b, pos_a)
+        else:
+            piece_a.position = pos_b
+            piece_b.position = pos_a
         if type(piece_b) is Player:
             ball = self.get_ball_at(pos_b)
             if ball is not None:
