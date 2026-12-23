@@ -47,7 +47,7 @@ def test_no_run_without_enough_quota(seeded, quota):
 def test_no_run_while_another_is_going_or_its_games_are_on_their_way(seeded):
     offered = OFFERED + ["acme-9"]
     assert decide(seeded, offered, [{"model": "gpt-6.2-sol", "state": "running", "ended": None}])["action"] == "wait"
-    just = [{"model": "gpt-6.2-sol", "state": "completed", "ended": NOW - dt.timedelta(minutes=5)}]
+    just = [{"model": "gpt-6.2-sol", "state": "completed", "ended": NOW - dt.timedelta(minutes=20)}]
     assert decide(seeded, offered, just)["action"] == "wait"
     earlier = [{"model": "gpt-6.2-sol", "state": "completed", "ended": NOW - dt.timedelta(hours=3)}]
     assert decide(seeded, offered, earlier)["action"] == "run"

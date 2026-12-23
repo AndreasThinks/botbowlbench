@@ -12,8 +12,7 @@ import time
 from flask import (Flask, Response, abort, jsonify, render_template, request, send_file, send_from_directory,
                    stream_with_context)
 
-from bench import (community, config, db, export, kaggle_jobs, kaggle_pool, kaggle_store, model_info, ratings,
-                   repairs, version)
+from bench import community, config, db, export, kaggle_pool, kaggle_store, model_info, ratings, repairs, version
 from bench import health as tripwire
 from bench.scheduler import get_bench
 from bench.storage import frame_json, load_frames, load_timeline
@@ -30,12 +29,9 @@ def create_app(start_scheduler: bool = True) -> Flask:
     bench = get_bench()
     bench.sync_models(force=True)
     checker = community.Checker()
-    kaggle_background = kaggle_jobs.Jobs()
     if start_scheduler:
         bench.start()
         checker.start()
-        if community.configured()["kaggle"]:
-            kaggle_background.start()
         threading.Thread(target=model_info.catalog, daemon=True).start()  # warm the OpenRouter descriptions
 
     # ---- helpers -------------------------------------------------------------------------------
@@ -693,11 +689,6 @@ def create_app(start_scheduler: bool = True) -> Flask:
             r["cost"] = round(sum(x[f"{s}_cost"] for x in results for s in ("home", "away")
                                   if x[f"{s}_model"] == r["model"]), 4)
         return jsonify({"models": rows, "turns_per_half": tph, "games": len(results)})
-
-    @app.route("/api/kaggle/status")
-    def api_kaggle_status():
-        """When the site last looked for new Kaggle games, and what it decided about new models."""
-        return jsonify(kaggle_background.status())
 
     @app.route("/api/kaggle/results")
     def api_kaggle_results():

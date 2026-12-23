@@ -7,8 +7,8 @@ model still needs and returns its rating. `bench/kaggle_pool.py` picks the oppon
 - The six `SEEDS` (five models and the free scripted bot) all play each other, home and away. Between two of the models,
   each one's run plays its home game.
 - A model added later plays 5 opponents spread across the current ratings, home and away: always 10 games.
-- A run can't see other runs, so the site keeps the games for all of them. The site fetches finished
-  runs' games every half hour (`bench/kaggle_jobs.py`), rates them at once, and each run starts by reading them from `/api/kaggle/results`. If the
+- A run can't see other runs, so the site keeps the games for all of them. `kaggle-sync.yml` uploads finished runs' games
+  every half hour, the site rates them at once, and each run starts by reading them from `/api/kaggle/results`. If the
   site can't be reached the run stops, since it would otherwise pay to play stored games again.
 - `results.jsonl` has the first games. They always count, with those on the site; nothing needs to be added to it.
 - The number on Kaggle dates from the model's last run. Running it again when all its games are stored plays nothing,
@@ -47,21 +47,18 @@ python -m bench.kaggle_pool            # prints the current ratings
 
 ## New models
 
-The site checks every three hours for models Kaggle has started offering and runs one when the quota allows
-(`bench/kaggle_auto.py`, called by `bench/kaggle_jobs.py`). It is off until `KAGGLE_AUTO_ADD=on` is set on the server,
-which also needs the task owner's `KAGGLE_API_TOKEN`. The site's Kaggle page says when it last checked and what it
-decided. GitHub's scheduler never started the workflows that did this first, so they only run by hand now.
+`kaggle-auto.yml` checks every three hours for models Kaggle has started offering and runs one when the quota allows
+(`bench/kaggle_auto.py`). It is off until the repository variable `KAGGLE_AUTO_ADD` is `on`.
 
 - Only on a fresh daily quota ($9 of $10 left) and with $20 of the month kept back, one run at a time, at most 4 new
   models a calendar month. A run spends at most one day's quota; a model cut short by it finishes on the next days
   before another one starts.
 - From a model's first games it estimates the cost of all 10. Over $25, or after 2 runs that added no game, the model is
-  put on hold, which the Kaggle page shows, and nothing else is added until a person settles it: put the model in `skip`
-  or raise `MAX_MODEL_USD`.
+  parked in a GitHub issue and nothing else is added until a person settles it. Each new model also gets a notice issue.
 - Models offered before it started are listed in `models.json` (`known`) and are only run by hand. Put a model in `skip`
   to keep it out.
-- `MAX_NEW_PER_MONTH`, `MAX_MODEL_USD`, `MIN_DAILY` and `MIN_MONTHLY` on the server change the limits. The "Kaggle new
-  models" workflow shows the decision without running anything.
+- Repository variables `MAX_NEW_PER_MONTH`, `MAX_MODEL_USD`, `MIN_DAILY` and `MIN_MONTHLY` change the limits. "Run
+  workflow" with "dry run" shows the decision without running anything.
 
 ## Replays
 
