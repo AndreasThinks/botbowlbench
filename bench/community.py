@@ -484,7 +484,7 @@ def verify(entry_id: str, source=None, league: Optional[set] = None) -> dict:
         model = ((run or {}).get("modelVersion") or {}).get("slug")
         task = ((run or {}).get("taskVersion") or {}).get("name")
         checks.add("Kaggle recorded a completed run of the entry task",
-                   state == "BENCHMARK_TASK_RUN_STATE_COMPLETED" and task == "bot-bowl-bench-entry",
+                   state == "BENCHMARK_TASK_RUN_STATE_COMPLETED" and task == "botbowl-bench-entry",
                    f"{task}: {state}")
         if kind(entry) in ("prompt", "bot+model"):
             checks.add("Kaggle ran the registered model",

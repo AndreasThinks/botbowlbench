@@ -63,7 +63,7 @@ import kaggle_benchmarks as kbench
 from bench import kaggle, kaggle_pool
 
 
-@kbench.task(name="bot-bowl-bench-entry",
+@kbench.task(name="botbowl-bench-entry",
              description="A community entry in BotBowl Bench: strategy notes for a model, an entrant's own model "
                          "or their bot plays 10 short games against its models. Score: Elo-scale rating with its "
                          "95% range. https://botbowlbench.com/community")
