@@ -67,3 +67,31 @@ Each game is saved as `botbowl-data/replays/<match_id>.zip` in the run's output,
 - `frames.bin` and `timeline.json`: the site's own `.frames` and `.timeline.json` files (`bench/storage.py`)
 - `events.jsonl`: the match feed, one `{ts, side, kind, payload}` per line, as in the site's `events` table
 - `transcript.jsonl.gz`: the full transcript (`bench/transcript.py`)
+
+## Community entries
+
+`community_entry.py` is the notebook for community entries (bench/community.py, the site's /community page). Anyone
+registers an entry on the site and gets this notebook back with it filled in, a token, and `REF` pinned to the site's
+commit. They push it as a benchmark task on their own account, run it once on their own quota, publish it, and give the
+site the notebook's address. An entry is one of:
+
+- **Strategy notes** (up to 2,000 characters) for a model Kaggle serves.
+- **Their own model**: a public Hugging Face repository, pinned to a commit, with merged `.safetensors` weights of up to
+  24 GB. The notebook serves it with vLLM on its own GPU (`bench/own_model.py`). A pushed task runs without a GPU, so
+  the entrant runs its notebook once more with one.
+- **Their own bot**: Python with a function `act(view)`, on its own or asking a Kaggle model with `ask(prompt)`.
+  `example_bot.py` is a start, and `python -m bench.bot_sandbox my_bot.py` plays it against the scripted bot at home.
+  The bot runs in a separate, unprivileged process without network (`bench/bot_sandbox.py`). It sees what a model sees,
+  acts through the same tools, and has the same limits. The site stores its text and never runs it.
+
+How they are run and checked:
+
+- The entry plays as `<model>+<entry>` (`bot+<entry>` for a bot without a model) against 5 of the benchmark's models
+  spread across the ratings, home and away, with its notes in the system prompt, if any, and chat turned off. Its games never reach `results.jsonl` or the league.
+- At the start of a run the notebook asks the site for a salt, which goes into every game's dice seed. Every request is
+  counted, and only the first salt's games can be verified.
+- The site verifies from Kaggle's own copies (`kaggle kernels pull/output <owner>/<notebook>/<version>`), never from an
+  upload: the code cells must equal the notebook it gave out, Kaggle's run record must name the registered model, and
+  every game's recorded actions (`actions.json` in each replay) are replayed through the engine to confirm its score.
+- The server needs `COMMUNITY_ENTRIES=1` to take registrations, `COMMUNITY_OWN_MODELS=1` to take entrants' own models too,
+  and Kaggle credentials (`KAGGLE_API_TOKEN`) to verify.

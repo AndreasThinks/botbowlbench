@@ -1,4 +1,5 @@
 """Runs one complete match between two configured models and returns the result + stats."""
+import hashlib
 import random
 import threading
 import time
@@ -30,6 +31,16 @@ def make_llm(model_cfg: dict, seat, api_key: Optional[str]):
         from bench.kaggle import KaggleLLM
         return KaggleLLM(model_cfg["model"], max_tokens=int(model_cfg.get("max_tokens") or 16384),
                          hurry_max_tokens=int(model_cfg.get("last_chance_max_tokens") or 2048))
+    if provider == "weights":   # an entrant's own model, served inside its Kaggle notebook (bench/own_model.py)
+        from bench.kaggle import KaggleLLM
+        return KaggleLLM(model_cfg["served_as"], api_key="local", base_url=model_cfg["base_url"], proxy=False,
+                         max_tokens=int(model_cfg.get("max_tokens") or 2048),
+                         hurry_max_tokens=int(model_cfg.get("last_chance_max_tokens") or 1024))
+    if provider == "bot":       # an entrant's own code, in a process of its own (bench/bot_sandbox.py)
+        from bench.bot_sandbox import BotLLM
+        asks = model_cfg.get("asks")
+        return BotLLM(seat, model_cfg["code"], model=make_llm({**model_cfg, **asks}, seat, api_key) if asks else None,
+                      confined=model_cfg.get("confined", True))
     if not api_key:
         raise RuntimeError("OPENROUTER_API_KEY is not set")
     llm = OpenRouterLLM(model_cfg["model"], api_key,
@@ -97,11 +108,15 @@ def limits_for(model_cfg: dict, settings: dict) -> DriverLimits:
         max_illegal_streak=max_illegal,
         max_truncation_streak=int(settings.get("max_truncation_streak", max_illegal)),
         budget_usd=own_or_shared("budget_usd_per_game"),
+        max_messages_per_turn=int(settings.get("max_messages_per_turn", 2)),
     )
 
 
 def _public_cfg(cfg: dict) -> dict:
-    return {k: v for k, v in cfg.items() if k not in ("api_key",)}
+    out = {k: v for k, v in cfg.items() if k not in ("api_key", "code", "base_url")}
+    if cfg.get("code") is not None:     # a bot's text is long and kept with its entry: here only which one it was
+        out["code_sha"] = hashlib.sha256(cfg["code"].encode()).hexdigest()
+    return out
 
 
 class MatchRunner:
@@ -140,7 +155,7 @@ class MatchRunner:
             llm = make_llm(cfg, seat, api_key)
             opp = away_cfg if side == "home" else home_cfg
             self.drivers[side] = SeatDriver(self.session, seat, llm, cfg["name"], limits_for(cfg, settings),
-                                            opponent_name=opp["name"])
+                                            opponent_name=opp["name"], strategy=cfg.get("strategy") or "")
         self.max_game_seconds = float(settings.get("max_game_minutes", 180)) * 60
         self.elapsed_before = 0.0      # game time played before a restart
         self.resumes = []

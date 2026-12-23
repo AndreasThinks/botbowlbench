@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}{{ entry_id }} · Community entries · BotBowl Bench{% endblock %}
+{% block content %}
+<div class="secondary"><a href="/community">Community entries</a></div>
+<h1 id="title">{{ entry_id }}</h1>
+<p class="secondary" id="summary">Loading…</p>
+
+<div class="card section" id="steps" hidden>
+  <h2>Your next steps</h2>
+  <p class="muted small">Only this browser knows your entry's token. Keep the notebook file: it holds the token too. Stuck? See <a href="/community/guide">the guide</a>.</p>
+  <ol class="cm-steps">
+    <li><b>Get your notebook.</b> It downloaded when you registered. <button class="btn" type="button" id="redownload">Download it again</button></li>
+    <li><b>Push it to Kaggle as a benchmark task</b>, signed in to your Kaggle account:
+      <pre class="cm-code">pip install kaggle
+kaggle auth login
+kaggle benchmarks tasks push botbowl-bench-entry -f <span id="file"></span></pre></li>
+    <li data-for="prompt bot+model"><b>Run it once</b> with the model you registered. Only this first run counts:
+      <pre class="cm-code">kaggle benchmarks tasks run botbowl-bench-entry -m <span id="model"></span> --wait</pre>
+      Pushing also runs the task once with Kaggle's default model. With any model other than yours it stops before playing, at no cost. If you registered Kaggle's default model, that run is your run, and this step isn't needed.</li>
+    <li data-for="bot"><b>Wait for its run.</b> Pushing the task runs it once by itself, and that run is your entry: your bot plays its 10 games. Follow it with:
+      <pre class="cm-code">kaggle benchmarks tasks status botbowl-bench-entry</pre></li>
+    <li data-for="own-model"><b>Run it on a GPU.</b> Pushing the task runs it once without a GPU, and that run stops before playing. Then run its notebook again with one (take its name from your task's page on Kaggle):
+      <pre class="cm-code">kaggle kernels pull your-name/new-benchmark-task-1a2b3 -m -p entry
+# in entry/kernel-metadata.json, set "enable_gpu": true
+kaggle kernels push -p entry --accelerator NvidiaTeslaT4</pre>
+      Only the first run that plays counts. It uses your Kaggle GPU hours, and can take most of a 12-hour session with a slow model.</li>
+    <li><b>Publish the task</b>, which makes its notebook public so we can read it:
+      <pre class="cm-code">kaggle benchmarks tasks publish botbowl-bench-entry</pre></li>
+    <li><b>Tell us where it is.</b> Paste the notebook's address from Kaggle (<code>kaggle kernels list --mine --sort-by dateRun</code> shows it first):
+      <form id="submit" class="cm-form cm-inline">
+        <input name="notebook" required placeholder="kaggle.com/code/your-name/new-benchmark-task-1a2b3">
+        <button class="btn primary" type="submit">Check my entry</button>
+      </form>
+      <p class="cm-error" id="submit-error" hidden></p></li>
+  </ol>
+</div>
+
+<div class="card section" id="checks-card" hidden>
+  <h2>Checks</h2>
+  <ul class="cm-checks" id="checks"></ul>
+</div>
+
+<div class="card section" id="strategy-card" hidden>
+  <h2>Strategy notes</h2>
+  <pre class="cm-notes" id="strategy"></pre>
+</div>
+
+<div class="card section" id="bot-card" hidden>
+  <h2>Bot code</h2>
+  <pre class="cm-notes cm-codebox" id="bot"></pre>
+</div>
+
+<div class="card section" id="games-card" hidden>
+  <h2>Games</h2>
+  <div class="table-wrap"><table id="games">
+    <thead><tr><th class="num">Away</th><th class="num">Score</th><th>Home</th><th class="num">Length</th><th class="num">Cost</th><th></th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const { h, api, fmt } = BB;
+const ID = {{ entry_id|tojson }};
+let token = null;
+try { token = localStorage.getItem(`bb-entry-${ID}`); } catch (x) {}
+const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const signed = (v) => (v == null ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "±") + fmt.num(Math.abs(v)));
+const KIND = { prompt: "Strategy notes", "own-model": "Own model", bot: "Bot", "bot+model": "Bot + model" };
+const STATUS = { registered: "Registered, waiting for its run", checking: "Being checked against Kaggle", verified: "Verified", rejected: "Not verified" };
+
+function load() {
+  api(`/api/community/entries/${encodeURIComponent(ID)}`).then((e) => {
+    const s = document.getElementById("summary");
+    s.innerHTML = "";
+    s.append(h("b", {}, STATUS[e.status] || e.status), ` · Kaggle account ${e.kaggle_user}`);
+    s.append(` · ${KIND[e.kind]}`);
+    if (e.model) s.append(" · ", e.model_link ? h("a", { href: e.model_link }, e.model.replace(/^hf:/, "").replace(/@(.{8}).*$/, " at $1")) : e.model);
+    if (e.notebook) s.append(" · ", h("a", { href: `https://www.kaggle.com/code/${e.notebook}` }, "notebook"), e.version ? `, version ${e.version}` : "");
+    if (e.rating) s.append(h("br"), `Rating ${fmt.num(e.rating.elo)} (${fmt.num(e.rating.lo)} – ${fmt.num(e.rating.hi)}), `,
+      e.rating.gain == null ? "no plain model to compare with" : `${signed(e.rating.gain)} over plain ${e.rating.model_key}`,
+      ` · ${e.rating.wins}–${e.rating.draws}–${e.rating.losses}`);
+    if (e.reason) s.append(h("br"), e.reason);
+    if (e.status === "checking") setTimeout(load, 20000);
+    const mine = token && ["registered", "rejected", "checking"].includes(e.status);
+    document.getElementById("steps").hidden = !mine;
+    document.querySelectorAll("#steps [data-for]").forEach((el) => { el.hidden = !el.dataset.for.split(" ").includes(e.kind); });
+    document.getElementById("file").textContent = `botbowl-bench-${ID}.py`;
+    document.getElementById("model").textContent = e.model;
+    const list = document.getElementById("checks");
+    list.innerHTML = "";
+    document.getElementById("checks-card").hidden = !e.checks.length;
+    const line = (c, text) => h("li", { class: c.ok ? "ok" : "bad" }, h("span", { class: "mark" }, c.ok ? "✓" : "✗"), " ", text || c.check, c.detail ? h("span", { class: "muted" }, ` · ${c.detail}`) : "");
+    // one line per game, opened to show that game's checks
+    const games = new Map();
+    e.checks.forEach((c) => {
+      const m = /^Game (\S+): (.*)$/.exec(c.check);
+      if (!m) { list.append(line(c)); return; }
+      if (!games.has(m[1])) games.set(m[1], []);
+      games.get(m[1]).push({ ...c, check: m[2] });
+    });
+    games.forEach((cs, id) => {
+      const ok = cs.every((c) => c.ok);
+      const inner = h("ul", { class: "cm-checks" }, ...cs.map((c) => line(c)));
+      const d = h("details", { open: !ok }, h("summary", {}, h("span", { class: "mark" }, ok ? "✓" : "✗"), ` Game ${id}`,
+        h("span", { class: "muted" }, ok ? ` · all ${cs.length} checks passed` : ` · ${cs.filter((c) => !c.ok).length} of ${cs.length} checks failed`)), inner);
+      list.append(h("li", { class: ok ? "ok" : "bad" }, d));
+    });
+    if (e.strategy) { document.getElementById("strategy-card").hidden = false; document.getElementById("strategy").textContent = e.strategy; }
+    if (e.bot) { document.getElementById("bot-card").hidden = false; document.getElementById("bot").textContent = e.bot; }
+    const gt = document.querySelector("#games tbody");
+    gt.innerHTML = "";
+    document.getElementById("games-card").hidden = !e.game_list.length;
+    e.game_list.forEach((g) => {
+      const won = (side) => (g.winner === side ? { fontWeight: 700 } : {});
+      gt.append(h("tr", {},
+        h("td", { class: "num", style: won("away") }, g.away_name),
+        h("td", { class: "num", style: { textAlign: "center", fontWeight: 700 } }, `${g.away_score} – ${g.home_score}`),
+        h("td", { style: won("home") }, g.home_name),
+        h("td", { class: "num muted" }, fmt.dur(g.duration)),
+        h("td", { class: "num muted" }, fmt.usd((g.home_cost || 0) + (g.away_cost || 0))),
+        h("td", {}, h("a", { class: "btn primary", href: `/kaggle/${encodeURIComponent(g.id)}`, style: { textDecoration: "none" } }, "▶ Watch"))));
+    });
+  }).catch(() => { document.getElementById("summary").textContent = "This entry doesn't exist."; });
+}
+load();
+
+document.getElementById("redownload").addEventListener("click", () => {
+  post(`/api/community/entries/${encodeURIComponent(ID)}/notebook`, { token }).then((r) => r.text()).then((text) => {
+    const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: "text/x-python" })), download: `botbowl-bench-${ID}.py` });
+    document.body.append(a); a.click(); a.remove();
+  });
+});
+document.getElementById("submit").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const err = document.getElementById("submit-error");
+  err.hidden = true;
+  post(`/api/community/entries/${encodeURIComponent(ID)}/submit`, { token, notebook: ev.target.notebook.value })
+    .then((r) => r.json().then((j) => (r.ok ? j : Promise.reject(new Error(j.error || `HTTP ${r.status}`)))))
+    .then(load)
+    .catch((x) => { err.textContent = x.message; err.hidden = false; });
+});
+</script>
+{% endblock %}

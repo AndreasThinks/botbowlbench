@@ -136,7 +136,8 @@ def test_each_game_is_saved_as_a_replay_the_site_can_play(tmp_path, monkeypatch)
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     r, = kaggle.play("rand/random", [(pool.SCRIPTED, "home")], turns_per_half=2, log=lambda *_: None, seats=RANDOM)
     with zipfile.ZipFile(tmp_path / "replays" / f"{r['match_id']}.zip") as z:
-        assert set(z.namelist()) == {"match.json", "frames.bin", "timeline.json", "events.jsonl", "transcript.jsonl.gz"}
+        assert set(z.namelist()) == {"match.json", "frames.bin", "timeline.json", "events.jsonl",
+                                     "transcript.jsonl.gz", "actions.json"}
         match, timeline = json.loads(z.read("match.json")), json.loads(z.read("timeline.json"))
         events = [json.loads(line) for line in z.read("events.jsonl").splitlines()]
         (tmp_path / "frames").mkdir()

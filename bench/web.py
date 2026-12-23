@@ -12,7 +12,7 @@ import time
 from flask import (Flask, Response, abort, jsonify, render_template, request, send_file, send_from_directory,
                    stream_with_context)
 
-from bench import config, db, export, kaggle_pool, kaggle_store, model_info, ratings, repairs, version
+from bench import community, config, db, export, kaggle_pool, kaggle_store, model_info, ratings, repairs, version
 from bench import health as tripwire
 from bench.scheduler import get_bench
 from bench.storage import frame_json, load_frames, load_timeline
@@ -28,8 +28,10 @@ def create_app(start_scheduler: bool = True) -> Flask:
                 template_folder=os.path.join(os.path.dirname(__file__), "templates"))
     bench = get_bench()
     bench.sync_models(force=True)
+    checker = community.Checker()
     if start_scheduler:
         bench.start()
+        checker.start()
         threading.Thread(target=model_info.catalog, daemon=True).start()  # warm the OpenRouter descriptions
 
     # ---- helpers -------------------------------------------------------------------------------
@@ -648,10 +650,11 @@ def create_app(start_scheduler: bool = True) -> Flask:
 
     @app.route("/kaggle/<game_id>")
     def kaggle_game_page(game_id):
-        if kaggle_store.get_summary(game_id) is None:
+        s = kaggle_store.get_summary(game_id)
+        if s is None:
             abort(404)
-        return render_template("match.html", page="kaggle", match_id=game_id,
-                               api_base=f"/api/kaggle/games/{game_id}", kaggle=True)
+        return render_template("match.html", page="community" if s.get("community") else "kaggle", match_id=game_id,
+                               api_base=f"/api/kaggle/games/{game_id}", kaggle=True, community=s.get("community"))
 
     def kaggle_game(game_id):
         g = kaggle_store.load(game_id)
@@ -665,6 +668,9 @@ def create_app(start_scheduler: bool = True) -> Flask:
         games = kaggle_store.list_games()
         if request.args.get("all") not in ("1", "true"):
             games = [g for g in games if g.get("admissible")]
+        # community entries' games have their own page (/community)
+        entry = request.args.get("community")
+        games = [g for g in games if (g.get("community") == entry if entry else not g.get("community"))]
         return jsonify({"games": games})
 
     @app.route("/api/kaggle/ratings")
@@ -759,6 +765,117 @@ def create_app(start_scheduler: bool = True) -> Flask:
         except KeyError:
             abort(404)
         return jsonify({"deleted": found}), 200 if found else 404
+
+    # ---- Community entries (bench/community.py): self-run on Kaggle, verified from Kaggle, rated apart -------------
+    @app.route("/community")
+    def community_page():
+        return render_template("community.html", page="community", bot_max=community.BOT_MAX_CHARS,
+                               **community.configured())
+
+    @app.route("/community/guide")
+    def community_guide():
+        return render_template("community_guide.html", page="community", bot_max=community.BOT_MAX_CHARS,
+                               notes_max=community.STRATEGY_MAX_CHARS, per_day=community.REGISTRATIONS_PER_DAY,
+                               **community.configured())
+
+    @app.route("/community/example-bot.py")
+    def community_example_bot():
+        with open(os.path.join(os.path.dirname(community.TEMPLATE), "example_bot.py"), encoding="utf-8") as f:
+            return Response(f.read(), mimetype="text/plain")
+
+    @app.route("/community/<entry_id>")
+    def community_entry_page(entry_id):
+        entry = community.get(entry_id)
+        if entry is None or entry["status"] == "hidden":
+            abort(404)
+        return render_template("community_entry.html", page="community", entry_id=entry_id)
+
+    def body():
+        return request.get_json(silent=True) or request.form or {}
+
+    def entry_error(e):
+        return jsonify({"error": str(e)}), 400
+
+    @app.route("/api/community")
+    def api_community():
+        visible = db.rows("SELECT * FROM community_entries WHERE status IN ('checking','rejected') "
+                          "ORDER BY created_at DESC LIMIT 30")
+        return jsonify({**community.configured(), "entries": community.table(),
+                        "others": [community.public(e, with_strategy=False) for e in visible],
+                        "games": community.GAMES, "opponents": kaggle_pool.OPPONENTS,
+                        "strategy_max": community.STRATEGY_MAX_CHARS})
+
+    @app.route("/api/community/entries", methods=["POST"])
+    def api_community_register():
+        if not community.enabled():
+            return jsonify({"error": "Community entries aren't open yet."}), 403
+        b = body()
+        try:
+            entry = community.register(b.get("name"), b.get("kaggle_user"), b.get("model"), b.get("strategy"),
+                                       bot=b.get("bot"), weights=b.get("weights"))
+        except community.EntryError as e:
+            return entry_error(e)
+        return jsonify({**community.public(entry, with_strategy=True), "token": entry["token"],
+                        "notebook": community.render(entry)})
+
+    @app.route("/api/community/entries/<entry_id>")
+    def api_community_entry(entry_id):
+        entry = community.get(entry_id)
+        if entry is None or entry["status"] == "hidden":
+            abort(404)
+        out = community.public(entry)
+        out["game_list"] = [g for g in kaggle_store.list_games() if g.get("community") == entry_id] \
+            if entry["status"] == "verified" else []
+        out["rating"] = next((r for r in community.table() if r["id"] == entry_id), None)
+        return jsonify(out)
+
+    @app.route("/api/community/entries/<entry_id>/notebook", methods=["POST"])
+    def api_community_notebook(entry_id):
+        try:
+            entry = community._authorised(entry_id, body().get("token"))
+        except PermissionError:
+            abort(403)
+        return Response(community.render(entry), mimetype="text/x-python", headers={
+            "Content-Disposition": f"attachment; filename=botbowl-bench-{entry_id}.py"})
+
+    @app.route("/api/community/entries/<entry_id>/salt", methods=["POST"])
+    def api_community_salt(entry_id):
+        try:
+            return jsonify(community.issue_salt(entry_id, body().get("token")))
+        except PermissionError:
+            abort(403)
+        except community.EntryError as e:
+            return entry_error(e)
+
+    @app.route("/api/community/entries/<entry_id>/submit", methods=["POST"])
+    def api_community_submit(entry_id):
+        if not community.enabled():
+            return jsonify({"error": "Community entries aren't open yet."}), 403
+        b = body()
+        try:
+            entry = community.submit(entry_id, b.get("token"), b.get("notebook"))
+        except PermissionError:
+            abort(403)
+        except community.EntryError as e:
+            return entry_error(e)
+        checker.wake()
+        return jsonify(community.public(entry))
+
+    @app.route("/api/admin/community/<entry_id>/<action>", methods=["POST"])
+    def api_admin_community(entry_id, action):
+        """hide: take an entry off the site (its games stay stored); recheck: verify it again from Kaggle."""
+        require_admin()
+        entry = community.get(entry_id)
+        if entry is None or action not in ("hide", "recheck"):
+            abort(404)
+        if action == "hide":
+            db.execute("UPDATE community_entries SET status='hidden' WHERE id=?", (entry_id,))
+        else:
+            if not entry.get("notebook"):
+                return jsonify({"error": "nothing submitted yet"}), 400
+            db.execute("UPDATE community_entries SET status='checking', checked_at=NULL WHERE id=?", (entry_id,))
+            checker.wake()
+        return jsonify(community.public(community.get(entry_id), with_strategy=True))
 
     @app.after_request
     def no_cache_api(resp):
