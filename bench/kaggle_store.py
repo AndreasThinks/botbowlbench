@@ -134,7 +134,7 @@ def import_replay(data: bytes, extra: Optional[dict] = None) -> dict:
     r = _read(data)
     gid = r["match"]["match_id"]
     s = summary(r, extra)
-    if s.get("task") == kaggle_pool.TASK and s["admissible"]:
+    if s.get("task") in kaggle_pool.TASKS and s["admissible"]:
         try:
             s["pool"] = kaggle_pool.row(r["match"])
         except (KeyError, TypeError) as e:

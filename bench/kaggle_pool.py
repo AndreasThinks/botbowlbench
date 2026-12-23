@@ -27,7 +27,8 @@ from bench import ratings, version
 
 RESULTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "kaggle_task", "results.jsonl")
 LIVE = os.environ.get("BOTBOWL_POOL_URL", "https://botbowlbench.com/api/kaggle/results")
-TASK = "bot-bowl-league"        # only this Kaggle task's games count
+TASK = "botbowl-bench"
+TASKS = (TASK, "bot-bowl-league")   # only these Kaggle tasks' games count (the second is the first name it had)
 SCRIPTED = "scripted-bot"       # botbowl's own bot: free, always available, never run on Kaggle itself
 # Cheap models from different makers, spread over the site's ratings.
 SEEDS = [SCRIPTED, "gpt-6.2-sol", "gemini-3.8-flash", "gpt-6-luna", "claude-haiku-5-5", "gpt-oss-120b"]

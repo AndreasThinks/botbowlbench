@@ -19,10 +19,10 @@ model still needs and returns its rating. `bench/kaggle_pool.py` picks the oppon
 ```bash
 pip install kaggle                     # KAGGLE_API_TOKEN in the environment
 kaggle benchmarks quota                # what is left of the free model quota, in USD
-kaggle benchmarks tasks push bot-bowl-league -f kaggle_task/bot_bowl_task.py --wait
+kaggle benchmarks tasks push botbowl-bench -f kaggle_task/bot_bowl_task.py --wait
 kaggle benchmarks tasks models         # model names
-kaggle benchmarks tasks run bot-bowl-league -m <model> --wait
-kaggle benchmarks tasks download bot-bowl-league -o out
+kaggle benchmarks tasks run botbowl-bench -m <model> --wait
+kaggle benchmarks tasks download botbowl-bench -o out
 ADMIN_TOKEN=... python -m bench kaggle-import out --url https://botbowlbench.com   # uploads the new games
 python -m bench.kaggle_pool            # prints the current ratings
 ```
@@ -32,6 +32,8 @@ python -m bench.kaggle_pool            # prints the current ratings
 - Measured 2026-12-22, per short game and side: Gemini 3.8 Flash $0.50, GPT-6.2 Sol $0.31, Claude Haiku 5.5 $0.03. A game
   took 8 to 25 minutes. The free quota is $10 a day and $100 a month, and both sides of a game are paid from it.
 - The "Kaggle benchmark task" GitHub Actions workflow runs the same commands with the `KAGGLE_API_TOKEN` secret.
+- `page.md` is the text of the public Kaggle page and `images/` its pictures, which Kaggle loads from `main`. Kaggle keeps
+  the text per version: `python kaggle_task/update_page.py` writes it again, and the workflow does so after each push.
 - `kaggle benchmarks tasks publish` makes the task public, and its notebook too by default.
 - `REF` in the task file pins the commit of this repo that runs play with. Change it only for a new version of the task.
 - Games are 2 x 4 turns, half a full game. `BOTBOWL_TURNS` overrides that; each length has its own ratings.
@@ -58,7 +60,7 @@ python -m bench.kaggle_pool            # prints the current ratings
 ## Replays
 
 Each game is saved as `botbowl-data/replays/<match_id>.zip` in the run's output, also when it couldn't be scored
-(`admissible: false`). `kaggle benchmarks tasks download bot-bowl-league` fetches them. Inside:
+(`admissible: false`). `kaggle benchmarks tasks download botbowl-bench` fetches them. Inside:
 
 - `match.json`: `format` (1), names, model ids, `scored_side` (the model whose run played the game), `git_sha`, score,
   seed, turns per half, times, stats and `meta`
