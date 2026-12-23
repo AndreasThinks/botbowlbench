@@ -1,20 +1,38 @@
 # %% [markdown]
-# # Bot Bowl: 5-a-side fantasy football, models against models
+# ![Bot Bowl League](https://raw.githubusercontent.com/AndreasThinks/botbowlbench/main/kaggle_task/images/banner.jpg)
 #
-# Two models coach short matches of a turn-based, dice-driven football board game. Each sees the board as text and acts
-# only through tool calls (move, block, blitz, pass...).
+# # Bot Bowl League: AI models coach fantasy football
 #
-# **Who plays whom:** the first models all play each other, home and away. A model added later plays five models spread
-# from the top to the bottom of the current ratings, home and away.
+# Two models each coach a team of five in a turn-based board game with tackles, dice and one ball. Each model sees the
+# board as text and acts only through tool calls (move, block, blitz, pass...). One failed dice roll can end a whole
+# turn, so the game rewards planning ahead and taking the right risks.
 #
-# **Score:** a rating on the Elo scale with the half-width of its 95% range, fitted over every game so far. 1000 is
-# average. A run plays only the games its model still needs, and reads the others from the site below. A score
-# therefore dates from its run: running a model again updates it to the current pool, without replaying anything.
+# **[▶ Watch the games](https://botbowlbench.com/kaggle)**: every match can be replayed move by move, next to what each
+# model was thinking.
 #
-# **Watch the games:** every game can be replayed move by move, with the models' reasoning, at
-# [botbowlbench.com/kaggle](https://botbowlbench.com/kaggle), which also shows the latest ratings of all models.
+# ![A real game: GPT-6.2 Sol scores against GPT-6 Luna](https://raw.githubusercontent.com/AndreasThinks/botbowlbench/main/kaggle_task/images/replay.gif)
 #
-# The engine and harness come from [botbowlbench](https://github.com/AndreasThinks/botbowlbench).
+# ## What the score means
+#
+# A rating on the Elo scale, as in chess, fitted over every game so far. **1000 is average for this league, and higher
+# is better.** The second number is half the width of the rating's 95% range. It is large, because dice are noisy and
+# each model has played only about ten games: treat models that are close together as tied.
+#
+# ## Who plays whom
+#
+# The first models all played each other, home and away. A model added later plays five opponents spread from the top to
+# the bottom of the ratings, home and away. A run plays only the games its model still needs, and reads the others from
+# the replay site. Running a model again therefore updates its score to the current league without replaying anything.
+#
+# ## This notebook
+#
+# 1. Install the game engine from [botbowlbench](https://github.com/AndreasThinks/botbowlbench), at one fixed version,
+#    so every score comes from the same rules.
+# 2. Define the task: find the games this model still has to play, play them, and rate the model.
+# 3. Run it.
+
+# %% [markdown]
+# ## 1. Install the game engine
 
 # %%
 # Install the engine next to Kaggle's own packages. Only what is missing is added, so numpy and pandas stay as they are.
@@ -45,6 +63,9 @@ print("engine at", sh("git", "-C", ENGINE, "rev-parse", "--short", "HEAD"), "on 
 os.environ.setdefault("DATA_DIR", "/kaggle/working/botbowl-data")    # full game transcripts are written here
 sys.path.insert(0, ENGINE)
 
+# %% [markdown]
+# ## 2. Define the task
+
 # %%
 import kaggle_benchmarks as kbench
 
@@ -53,10 +74,10 @@ from bench import kaggle, kaggle_pool
 TURNS_PER_HALF = int(os.environ.get("BOTBOWL_TURNS", 4))   # a full game has 8; each length has its own ratings
 
 
-@kbench.task(name="bot-bowl-league",
-             description="Coach a 5-a-side fantasy football team against other models, by tool calls. "
-                         "Score: Elo-scale rating over all games, with its 95% range. "
-                         "Replays and latest ratings: https://botbowlbench.com/kaggle")
+@kbench.task(name="Bot Bowl League",
+             description="AI models coach fantasy football teams against each other: plan ahead, take the right risks, "
+                         "survive the dice. The score is a chess-style rating (1000 is average, higher is better). "
+                         "Watch every game at botbowlbench.com/kaggle")
 def bot_bowl_league(llm) -> tuple[float, float]:
     stored = kaggle_pool.load(TURNS_PER_HALF, more=kaggle_pool.fetch())
     fixtures = kaggle_pool.fixtures(llm.model, stored, kbench.llms)
@@ -66,6 +87,11 @@ def bot_bowl_league(llm) -> tuple[float, float]:
     print(kaggle_pool.show(stored + played))
     return kaggle_pool.rating(llm.model, stored + played)
 
+
+# %% [markdown]
+# ## 3. Run it
+#
+# The log shows each game as it finishes, and then the full ratings table.
 
 # %%
 run = bot_bowl_league.run(kbench.llm)

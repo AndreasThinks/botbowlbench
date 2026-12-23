@@ -47,6 +47,9 @@ jobs:
     - name: Push the task
       if: inputs.push
       run: kaggle benchmarks tasks push "$TASK" -f kaggle_task/bot_bowl_task.py --wait 18000
+    - name: Write the public page's text (Kaggle keeps it per version)
+      if: inputs.push
+      run: python kaggle_task/update_page.py
     - name: Wait until the task is ready (an earlier push may still be playing its first games)
       if: env.MODELS != ''
       run: |
