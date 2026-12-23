@@ -48,6 +48,7 @@ from bench.driver import STRATEGY_MAX_CHARS
 
 TEMPLATE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "kaggle_task",
                         "community_entry.py")
+RESERVED = {"guide"}                  # entry names that are pages
 ENTRY_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$")
 MODEL_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,40}/[A-Za-z0-9][A-Za-z0-9_.:@-]{0,80}$")
 KAGGLE_USER_RE = re.compile(r"^[A-Za-z0-9_-]{1,50}$")
@@ -220,7 +221,7 @@ def register(name: str, kaggle_user: str, model: str, strategy: str, bot: str = 
         raise EntryError("Too many entries were registered today; please try again tomorrow.")
     if recent >= REGISTRATIONS_PER_DAY:
         raise EntryError(f"That Kaggle account has registered {recent} entries in the last day; try again tomorrow.")
-    if get(name):
+    if name in RESERVED or get(name):
         raise EntryError("That entry name is taken.")
     if weights:
         try:
@@ -304,23 +305,37 @@ def submit(entry_id: str, token: str, notebook: str) -> dict:
 
 
 # ---- fetching from Kaggle ----------------------------------------------------------------------------
+class NotReadable(Exception):
+    """Kaggle doesn't let this site read the notebook: it isn't published, or there is none by that name."""
+
+
 class KaggleSource:
     """Reads a public notebook's code and output, one version at a time, straight from Kaggle's API."""
 
     def __init__(self):
-        from kaggle.api.kaggle_api_extended import KaggleApi
+        try:
+            from kaggle.api.kaggle_api_extended import KaggleApi
 
-        self.api = KaggleApi()
-        self.api.authenticate()
+            self.api = KaggleApi()
+            self.api.authenticate()
+        except SystemExit as e:     # how the package reports missing credentials
+            raise RuntimeError("this server has no Kaggle credentials") from e
+
+    @staticmethod
+    def _missing(e: Exception) -> None:
+        text = str(e)
+        if "404" in text or "Not Found" in text:
+            return None
+        if "403" in text or "was denied" in text:
+            raise NotReadable(text[:300])
+        raise e
 
     def output(self, notebook: str, version: int, dest: str) -> Optional[List[str]]:
         """The files of one version's output, downloaded under ``dest``; None if there is no such version."""
         try:
             self.api.kernels_output(f"{notebook}/{version}", dest, quiet=True, page_size=200)
         except Exception as e:
-            if "404" in str(e) or "Not Found" in str(e):
-                return None
-            raise
+            return self._missing(e)
         return [os.path.join(r, f) for r, _, fs in os.walk(dest) for f in fs]
 
     def code(self, notebook: str, version: int, dest: str) -> Optional[dict]:
@@ -328,9 +343,7 @@ class KaggleSource:
         try:
             self.api.kernels_pull(f"{notebook}/{version}", dest, quiet=True)
         except Exception as e:
-            if "404" in str(e) or "Not Found" in str(e):
-                return None
-            raise
+            return self._missing(e)
         for name in os.listdir(dest):
             if name.endswith(".ipynb"):
                 with open(os.path.join(dest, name), encoding="utf-8") as f:
@@ -511,6 +524,10 @@ def verify(entry_id: str, source=None, league: Optional[set] = None) -> dict:
                                                        "notebook": entry["notebook"], "version": counted})
             ids.append(s["id"])
         return _finish(entry, checks, None, version_no=counted, games=ids)
+    except NotReadable:
+        checks.add("Notebook can be read", False, f"Kaggle doesn't show {entry['notebook']} to this site")
+        return _finish(entry, checks, "We can't read that notebook. Publish the task on Kaggle, check the notebook's "
+                                      "address, and send it again. Your run still counts.")
     except Exception as e:
         traceback.print_exc()
         checks.add("Verification ran", False, f"{type(e).__name__}: {e}"[:300])

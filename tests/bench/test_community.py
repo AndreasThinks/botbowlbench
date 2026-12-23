@@ -442,3 +442,31 @@ def test_salted_seeds_are_too_wide_to_guess():
     from bench.session import rng_seed
     wide = pool.seed("a", "b", "salt")
     assert wide.bit_length() > 100 and len(rng_seed(wide)) == 4 and rng_seed(7) == 7
+
+
+def test_an_unpublished_notebook_is_explained_and_can_be_sent_again(site):
+    from bench import community
+    c = site
+    entry = register(c)
+    c.post(f"/api/community/entries/{entry['id']}/salt", json={"token": entry["token"]})
+    submit(c, entry)
+
+    class Private:
+        def output(self, *_):
+            return community.KaggleSource._missing(ValueError("Cannot access kernel (Permission 'kernels.get' was denied)"))
+    result = community.verify(entry["id"], source=Private(), league=set(OPPONENTS))
+    assert result["status"] == "rejected" and "Publish the task" in result["reason"]
+    submit(c, entry)        # accepted again
+    assert community.KaggleSource._missing(ValueError("404 Client Error")) is None
+    with pytest.raises(ValueError):
+        community.KaggleSource._missing(ValueError("502 Server Error"))
+
+
+def test_the_guide_covers_every_open_kind(site, monkeypatch):
+    page = site.get("/community/guide").data.decode()
+    assert "act(view)" in page and "botbowl-bench-entry" in page and "Your own model" not in page
+    monkeypatch.setenv("COMMUNITY_OWN_MODELS", "1")
+    assert "Your own model" in site.get("/community/guide").data.decode()
+    view = {"side", "my_turn", "decision", "score", "half", "turn", "rerolls", "score_x", "ball", "players", "legal",
+            "moves", "setup_legal", "text", "last_result", "seconds_left"}
+    assert all(f"<code>{k}</code>" in page for k in view)

@@ -881,3 +881,8 @@ main:focus { outline: none; }
 .cm-kinds input { width: auto; }
 .cm-codebox { font-family: var(--mono, ui-monospace, monospace); font-size: 12.5px; white-space: pre; overflow: auto; }
 pre.cm-codebox { max-height: 480px; }
+.cm-guide { max-width: 860px; }
+.cm-guide h2 { margin-top: 30px; }
+.cm-guide h3 { font-size: 1rem; margin: 20px 0 8px; }
+.cm-guide li { margin-bottom: 8px; }
+.cm-guide td { white-space: normal; vertical-align: top; }

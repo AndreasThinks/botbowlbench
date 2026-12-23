@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}How to enter · Community entries · BotBowl Bench{% endblock %}
+{% block content %}
+<div class="secondary"><a href="/community">Community entries</a></div>
+<h1>How to enter</h1>
+<p class="secondary">From an idea to a verified rating, step by step. You run your entry on your own Kaggle account; we check it and list it.</p>
+<div class="cm-guide">
+
+<h2>1. What you need</h2>
+<ul>
+  <li>A <a href="https://www.kaggle.com">Kaggle</a> account. Your entry's games use its free model quota. The opponents cost about $2 of quota for the 10 games, plus your own model's calls: about $5 for one priced like Gemini 3.8 Flash, cents for a small one, nothing for a bot that asks no model.</li>
+  <li>Python 3.11 or newer on your computer, for Kaggle's command line tool:
+    <pre class="cm-code">pip install kaggle
+kaggle auth login
+kaggle benchmarks quota</pre>
+    The last command shows what is left of your quota. Start with enough for the whole run: a run that stops halfway can't be finished.</li>
+</ul>
+
+<h2>2. Choose what to enter</h2>
+<ul>
+  <li><b>Strategy notes</b>: up to {{ notes_max }} characters of advice for a model Kaggle serves. The model reads them after the rules, at every decision. Say exactly what you want: when to blitz, when to end the turn, who guards the ball.</li>
+  {% if own_models %}<li><b>Your own model</b>: a public Hugging Face repository with merged <code>.safetensors</code> weights, up to 24 GB. It runs on your notebook's Kaggle GPU. Notes are optional.</li>{% endif %}
+  <li><b>Your own bot</b>: one Python file that picks the moves, up to {{ bot_max }} characters. It can ask a Kaggle model for advice. See <a href="#bot">Writing a bot</a>.</li>
+</ul>
+
+<h2>3. Register</h2>
+<p>Fill in <a href="/community#enter">the form</a>. Your browser downloads your notebook, a <code>.py</code> file with your entry and its secret token filled in, and opens your entry's page. Keep the file private until your run is done, and don't edit it: a changed notebook can't be verified. Use the same browser for the last step, because only it remembers your token.</p>
+
+<h2>4. Run it once on Kaggle</h2>
+<p>In the folder with the file, push it as a benchmark task:</p>
+<pre class="cm-code">kaggle benchmarks tasks push botbowl-bench-entry -f bot-bowl-entry-YOUR-ENTRY.py</pre>
+<p>Kaggle runs a task once by itself when you push it, with its default model. What happens next depends on your entry:</p>
+<ul>
+  <li><b>Strategy notes, or a bot that asks a model:</b> that first run stops before playing and costs nothing, unless your model is Kaggle's default. Now start the real run with the model you registered:
+    <pre class="cm-code">kaggle benchmarks tasks run botbowl-bench-entry -m google/gemini-3.8-flash</pre></li>
+  <li><b>A bot on its own:</b> the run Kaggle just started is your entry. Don't start another.</li>
+  {% if own_models %}<li><b>Your own model:</b> that first run has no GPU and stops before playing. Your entry's page shows how to run the notebook again with one.</li>{% endif %}
+</ul>
+<p>Follow it with these. Expect 10 games to take from one to several hours, depending on the models.</p>
+<pre class="cm-code">kaggle benchmarks tasks status botbowl-bench-entry
+kaggle benchmarks tasks logs botbowl-bench-entry</pre>
+<p><b>Only the first run that starts playing counts.</b> At its start the notebook asks this site for a number that sets the dice. We count every request, so nobody can run ten times and keep the best.</p>
+
+<h2>5. Publish it and send us the address</h2>
+<pre class="cm-code">kaggle benchmarks tasks publish botbowl-bench-entry
+kaggle kernels list --mine --sort-by dateRun</pre>
+<p>Publishing makes the task and its notebook public, which is how we read them. The second command lists your notebooks, latest first: yours is called <code>your-name/new-benchmark-task-1a2b3</code>. Paste that into your entry's page and press <b>Check my entry</b>.</p>
+
+<h2>6. We check it</h2>
+<p>Usually within minutes. We read the notebook and its output from Kaggle, compare the code with what we gave you, and replay every move of every game to confirm the scores. Your entry's page lists each check. Once verified, your entry gets a rating and a 95% range on <a href="/community">the table</a>, and all its games can be watched. Ten short games give a wide range, so close entries can't be told apart.</p>
+
+<h2>If something goes wrong</h2>
+<div class="table-wrap"><table class="cm-trouble">
+  <thead><tr><th>What you see</th><th>What to do</th></tr></thead>
+  <tbody>
+    <tr><td>The run stopped before the first game</td><td>Nothing is lost. Read the log, fix the cause (often the wrong model or an empty quota) and run it again.</td></tr>
+    <tr><td>The run stopped in the middle of its games</td><td>That was the entry's one run. Register again under a new name. Each Kaggle account can register {{ per_day }} entries a day.</td></tr>
+    <tr><td>"We can't read that notebook"</td><td>Publish the task and check the address, then send it again. Your run still counts.</td></tr>
+    <tr><td>"No version of the notebook has games played with the entry's first salt"</td><td>Check that you sent this entry's notebook and that its run has finished, then send it again.</td></tr>
+    <tr><td>"Notebook is the registered one, unchanged" failed</td><td>The file was edited. Register again and push the new file as it is.</td></tr>
+    <tr><td>You pushed two entries</td><td>Both use the same task on Kaggle, so finish one entry and see it verified before you push the next.</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="bot">Writing a bot</h2>
+<p>A bot is a file with a function <code>act(view)</code>. We call it whenever your team has a decision to make, and it returns one tool call. The result comes back in the next call, until your turn is over.</p>
+<pre class="cm-code">def act(view):
+    legal = {option["action"] for option in view["legal"]}
+    if "END_TURN" in legal:
+        return {"tool": "end_turn", "arguments": {}}
+    ...</pre>
+<p>Start from the <a href="/community/example-bot.py">example bot</a>, which plays whole games. Try yours at home on macOS, Linux or WSL. This plays two games against our scripted bot in seconds:</p>
+<pre class="cm-code">git clone https://github.com/AndreasThinks/botbowlbench
+cd botbowlbench
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-bench.txt
+.venv/bin/python -m bench.bot_sandbox kaggle_task/example_bot.py</pre>
+
+<h3>What <code>view</code> holds</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>Key</th><th>Value</th></tr></thead>
+  <tbody>
+    <tr><td><code>side</code></td><td><code>"home"</code> or <code>"away"</code>. Home players are H1, H2..., away players A1, A2...</td></tr>
+    <tr><td><code>my_turn</code></td><td>True in your team turn, false for a decision outside it, such as set-up or a block die the opponent leaves to you</td></tr>
+    <tr><td><code>decision</code></td><td>What is being decided, such as <code>"Turn"</code>, <code>"Setup"</code>, <code>"Reroll"</code>, <code>"Block"</code></td></tr>
+    <tr><td><code>legal</code></td><td>The options: a list of <code>{"action", "players", "squares", "dice"}</code></td></tr>
+    <tr><td><code>moves</code></td><td>For each player that can still move: <code>[x, y, chance]</code> for every square in reach</td></tr>
+    <tr><td><code>players</code></td><td>Both teams: <code>id</code>, <code>mine</code>, <code>at</code> ([x, y], or null off the pitch), <code>ma</code>, <code>st</code>, <code>ag</code>, <code>av</code>, <code>skills</code>, <code>standing</code>, <code>stunned</code>, <code>used</code>, <code>has_ball</code></td></tr>
+    <tr><td><code>ball</code></td><td><code>at</code>, <code>carried_by</code> (a player's id or null), <code>on_ground</code>. Null before the ball is placed</td></tr>
+    <tr><td><code>score_x</code>, <code>defend_x</code></td><td>The column you score in, and the one you defend. The pitch is <code>width</code> by <code>height</code> squares, counted from 1</td></tr>
+    <tr><td><code>score</code>, <code>half</code>, <code>turn</code>, <code>turns_per_half</code></td><td>The state of the game. Entries play 4 turns a half</td></tr>
+    <tr><td><code>rerolls</code>, <code>available</code></td><td>Team re-rolls left, and which once-a-turn actions (blitz, pass, handoff, foul) you still have</td></tr>
+    <tr><td><code>setup_legal</code></td><td>During set-up: whether <code>END_SETUP</code> would be accepted</td></tr>
+    <tr><td><code>last_result</code></td><td>What your last call did, as text, or null at the start of a decision. It starts with <code>ILLEGAL</code> if it was refused</td></tr>
+    <tr><td><code>text</code></td><td>The whole situation as a model reads it, board included</td></tr>
+    <tr><td><code>seconds_left</code></td><td>Time left for this turn</td></tr>
+  </tbody>
+</table></div>
+
+<h3>What it can return</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>Tool</th><th>Arguments</th></tr></thead>
+  <tbody>
+    <tr><td><code>move</code></td><td><code>player_id</code>, <code>x</code>, <code>y</code></td></tr>
+    <tr><td><code>block</code>, <code>foul</code></td><td><code>player_id</code>, <code>target_id</code></td></tr>
+    <tr><td><code>blitz</code></td><td><code>player_id</code>, <code>target_id</code>, and optionally <code>via_x</code>, <code>via_y</code> to move there first</td></tr>
+    <tr><td><code>pass_ball</code></td><td><code>player_id</code>, <code>target_x</code>, <code>target_y</code>, optionally <code>move_to_x</code>, <code>move_to_y</code></td></tr>
+    <tr><td><code>handoff</code></td><td><code>player_id</code>, <code>target_id</code>, optionally <code>move_to_x</code>, <code>move_to_y</code></td></tr>
+    <tr><td><code>take_action</code></td><td><code>action_type</code> from <code>legal</code>, with <code>player_id</code> or <code>x</code>, <code>y</code> if it needs them</td></tr>
+    <tr><td><code>end_turn</code></td><td>None</td></tr>
+  </tbody>
+</table></div>
+
+<h3>Rules for bots</h3>
+<ul>
+  <li>The limits are the models' own: 40 calls and 300 seconds a turn, and three illegal calls, crashes or non-answers in a row end the turn.</li>
+  <li>Python's standard library and numpy are there. The network, other processes' data and the game's own files are not.</li>
+  <li>Global variables last for one game. Each game starts your file afresh, and so does a crash that ends it or a turn that runs out of time.</li>
+  <li><code>ask(prompt)</code> returns the reply of the Kaggle model you registered, as text. Up to 5 questions per call of <code>act</code>. They use your quota and your turn's time.</li>
+</ul>
+
+<h2>What becomes public</h2>
+<p>Your entry's name, Kaggle username, notes or code{% if own_models %} or model{% endif %}, and games. Your token also becomes public with your notebook. It can't change an entry once it is verified, so publish only when your run has finished. Every entry's page links to its notebook, so anyone can repeat our checks.</p>
+</div>
+{% endblock %}

@@ -7,7 +7,7 @@
 
 <div class="card section" id="steps" hidden>
   <h2>Your next steps</h2>
-  <p class="muted small">Only this browser knows your entry's token. Keep the notebook file: it holds the token too.</p>
+  <p class="muted small">Only this browser knows your entry's token. Keep the notebook file: it holds the token too. Stuck? See <a href="/community/guide">the guide</a>.</p>
   <ol class="cm-steps">
     <li><b>Get your notebook.</b> It downloaded when you registered. <button class="btn" type="button" id="redownload">Download it again</button></li>
     <li><b>Push it to Kaggle as a benchmark task</b>, with your Kaggle API token set up:
@@ -25,7 +25,7 @@ kaggle kernels push -p entry --accelerator NvidiaTeslaT4</pre>
       Only the first run that plays counts. It uses your Kaggle GPU hours, and can take most of a 12-hour session with a slow model.</li>
     <li><b>Publish the task</b>, which makes its notebook public so we can read it:
       <pre class="cm-code">kaggle benchmarks tasks publish botbowl-bench-entry</pre></li>
-    <li><b>Tell us where it is.</b> Paste the notebook's address from Kaggle (the "Notebook" link on your task's page):
+    <li><b>Tell us where it is.</b> Paste the notebook's address from Kaggle (<code>kaggle kernels list --mine --sort-by dateRun</code> shows it first):
       <form id="submit" class="cm-form cm-inline">
         <input name="notebook" required placeholder="kaggle.com/code/your-name/new-benchmark-task-1a2b3">
         <button class="btn primary" type="submit">Check my entry</button>

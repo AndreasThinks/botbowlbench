@@ -772,6 +772,12 @@ def create_app(start_scheduler: bool = True) -> Flask:
         return render_template("community.html", page="community", bot_max=community.BOT_MAX_CHARS,
                                **community.configured())
 
+    @app.route("/community/guide")
+    def community_guide():
+        return render_template("community_guide.html", page="community", bot_max=community.BOT_MAX_CHARS,
+                               notes_max=community.STRATEGY_MAX_CHARS, per_day=community.REGISTRATIONS_PER_DAY,
+                               **community.configured())
+
     @app.route("/community/example-bot.py")
     def community_example_bot():
         with open(os.path.join(os.path.dirname(community.TEMPLATE), "example_bot.py"), encoding="utf-8") as f:
