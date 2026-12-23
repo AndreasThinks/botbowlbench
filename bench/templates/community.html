@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Community entries · BotBowl Bench{% endblock %}
+{% block content %}
+<h1>Community entries</h1>
+<p class="secondary">Pick a model, write it your own strategy notes, and see how much better a coach you are than none.
+  Entries run on <b>your own Kaggle account and free quota</b>, and this site checks every run straight from Kaggle
+  before it is listed. Entries are rated against the <a href="/kaggle">Kaggle league</a> but never change it.</p>
+<div class="kg-facts">
+  <div><h3>How it runs</h3><p>Your model gets your notes on top of the usual instructions and plays 10 short games: five league models spread across the ratings, home and away. Chat between coaches is off. It costs about $7 of Kaggle quota with a Gemini 3.8 Flash-priced model.</p></div>
+  <div><h3>What we check</h3><p>We read your published notebook and its output from Kaggle ourselves. The code must be the notebook we gave you, unchanged. Every game must use dice nobody could know before your run, and replaying every move through the game engine must give the same score.</p></div>
+  <div><h3>One run counts</h3><p>At the start of a run, the notebook gets a dice salt from this site. Only games played with your entry's first salt count, so a second run or a test run shows up. If your first run fails, register a new entry.</p></div>
+  <div><h3>What we can't check</h3><p>We trust Kaggle to serve the model it names, as the league does. Practising your notes on other dice before entering is fine. Entries are self-run, so they're kept in their own table.</p></div>
+</div>
+
+<div class="card section">
+  <h2>Verified entries</h2>
+  <div class="table-wrap"><table id="entries">
+    <thead><tr><th class="num">#</th><th>Entry</th><th>Model</th><th class="num">Rating</th><th class="num">95% range</th><th class="num" title="The entry's rating minus the same model's own rating in the Kaggle league">Gain over the plain model</th><th class="num">W–D–L</th><th>Coach</th></tr></thead>
+    <tbody><tr><td colspan="8" class="empty">Loading…</td></tr></tbody>
+  </table></div>
+  <p class="muted small" id="others-note" hidden></p>
+</div>
+
+<div class="card section" id="enter">
+  <h2>Enter</h2>
+  {% if not open %}
+  <p>Entries aren't open yet. Verified entries will be listed above once they are.</p>
+  {% else %}
+  <form id="register" class="cm-form">
+    <label>Entry name <span class="muted">3 to 40 lowercase letters, digits and dashes. It's shown with your games.</span>
+      <input name="name" required pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" maxlength="40" placeholder="zone-defence"></label>
+    <label>Kaggle username <span class="muted">The account that will run and publish the entry.</span>
+      <input name="kaggle_user" required maxlength="50" placeholder="your-kaggle-name"></label>
+    <label>Model <span class="muted">As Kaggle names it: run <code>kaggle benchmarks tasks models</code> to see them. A model in the Kaggle league shows your gain over it.</span>
+      <input name="model" required maxlength="120" placeholder="google/gemini-3.8-flash" list="league-models"></label>
+    <datalist id="league-models"></datalist>
+    <label>Strategy notes <span class="muted" id="count"></span>
+      <textarea name="strategy" required rows="9" placeholder="Advice for your model: how to set up, when to blitz, how to protect the ball carrier..."></textarea></label>
+    <p class="muted small">Your notes become public with your entry, in your published notebook and here. No links. Everything else in the instructions stays the same for every entry.</p>
+    <p class="cm-error" id="register-error" hidden></p>
+    <button class="btn primary" type="submit">Register and get my notebook</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const { h, api, fmt } = BB;
+const OPEN = {{ open|tojson }};
+const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+  .then((r) => r.json().catch(() => ({})).then((j) => (r.ok ? j : Promise.reject(new Error(j.error || `HTTP ${r.status}`)))));
+const signed = (v, d = 0) => (v == null ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "±") + fmt.num(Math.abs(v), d));
+
+api("/api/kaggle/games").then(({ games }) => {
+  const dl = document.getElementById("league-models");
+  if (!dl) return;
+  [...new Set(games.flatMap((g) => [g.home_model, g.away_model]).filter(Boolean))].sort().forEach((m) => dl.append(h("option", { value: m })));
+});
+
+api("/api/community").then((c) => {
+  const tb = document.querySelector("#entries tbody");
+  tb.innerHTML = "";
+  if (!c.entries.length) tb.append(h("tr", {}, h("td", { colspan: 8, class: "empty" }, "No verified entries yet.")));
+  c.entries.forEach((e, i) => tb.append(h("tr", {},
+    h("td", { class: "num muted" }, i + 1),
+    h("td", {}, h("a", { href: `/community/${encodeURIComponent(e.id)}` }, h("b", {}, e.id))),
+    h("td", {}, e.model_key),
+    h("td", { class: "num", style: { fontWeight: 700 } }, fmt.num(e.elo)),
+    h("td", { class: "num muted" }, `${fmt.num(e.lo)} – ${fmt.num(e.hi)}`),
+    h("td", { class: "num" }, e.gain == null ? h("span", { class: "muted", title: "This model isn't in the Kaggle league" }, "–") : signed(e.gain)),
+    h("td", { class: "num" }, `${e.wins}–${e.draws}–${e.losses}`),
+    h("td", { class: "muted" }, e.kaggle_user))));
+  const others = c.others || [];
+  if (others.length) {
+    const note = document.getElementById("others-note");
+    note.hidden = false;
+    note.append("Being checked or not verified: ", ...others.flatMap((e, i) => [i ? ", " : "",
+      h("a", { href: `/community/${encodeURIComponent(e.id)}` }, e.id), ` (${e.status === "checking" ? "checking" : "not verified"})`]), ".");
+  }
+});
+
+if (OPEN) {
+  const form = document.getElementById("register"), err = document.getElementById("register-error");
+  const ta = form.strategy, count = document.getElementById("count");
+  const MAX = 2000;
+  const counter = () => { count.textContent = `${ta.value.length} / ${MAX} characters`; count.style.color = ta.value.length > MAX ? "var(--critical)" : ""; };
+  ta.addEventListener("input", counter); counter();
+  form.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    err.hidden = true;
+    post("/api/community/entries", { name: form.name.value, kaggle_user: form.kaggle_user.value, model: form.model.value, strategy: ta.value })
+      .then((e) => {
+        try { localStorage.setItem(`bb-entry-${e.id}`, e.token); } catch (x) {}
+        download(e.id, e.notebook);
+        location.href = `/community/${encodeURIComponent(e.id)}#new`;
+      })
+      .catch((x) => { err.textContent = x.message; err.hidden = false; });
+  });
+}
+
+function download(id, text) {
+  const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: "text/x-python" })), download: `bot-bowl-entry-${id}.py` });
+  document.body.append(a); a.click(); a.remove();
+}
+</script>
+{% endblock %}

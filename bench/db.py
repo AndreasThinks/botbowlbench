@@ -111,8 +111,11 @@ def init(path: str):
     global _DB_PATH
     _DB_PATH = path
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    from bench.community import SCHEMA as COMMUNITY_SCHEMA
+
     with conn() as c:
         c.executescript(SCHEMA)
+        c.executescript(COMMUNITY_SCHEMA)
         for table, cols in MIGRATIONS.items():
             have = {r["name"] for r in c.execute(f"PRAGMA table_info({table})").fetchall()}
             for name, typ in cols:

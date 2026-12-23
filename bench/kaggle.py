@@ -200,6 +200,27 @@ class KaggleLLM:
         return resp
 
 
+SITE = os.environ.get("BOTBOWL_SITE", "https://botbowlbench.com")
+
+
+def community_salt(entry: str, token: str, site: str = SITE, tries: int = 5, wait: float = 10.0) -> str:
+    """Ask the site for this run's salt (bench/community.py). Every request is counted, and only games played with
+    the first salt the entry was given can be verified."""
+    import requests
+
+    for left in reversed(range(tries)):
+        try:
+            reply = requests.post(f"{site}/api/community/entries/{entry}/salt", json={"token": token}, timeout=30)
+            if reply.status_code in (403, 404):
+                raise KaggleRunError(f"the site doesn't know this entry and token ({reply.text[:200]})")
+            reply.raise_for_status()
+            return reply.json()["salt"]
+        except (requests.RequestException, ValueError, KeyError) as e:
+            if not left:
+                raise KaggleRunError(f"can't get a salt from {site}: {e}") from e
+            time.sleep(wait)
+
+
 def find_model(name: str, available) -> str:
     """The Model Proxy id for ``name`` among the ``available`` ones, e.g. gpt-6.2-sol -> openai/gpt-6.2-sol."""
     def bare(m):
@@ -215,15 +236,23 @@ def find_model(name: str, available) -> str:
 
 
 def play(model: str, fixtures: List[Tuple[str, str]], available=(), log=print, seats: Optional[dict] = None,
-         **settings) -> List[dict]:
+         entry: Optional[dict] = None, **settings) -> List[dict]:
     """Plays ``model``'s ``fixtures``, a list of (opponent, model's side) from bench/kaggle_pool.py, and returns each
     game as a row of its results file. Raises :class:`KaggleRunError` as soon as a game can't be scored, whichever
-    side's calls failed. ``seats`` replaces the configuration of the named models (tests)."""
+    side's calls failed. ``seats`` replaces the configuration of the named models (tests).
+
+    ``entry``: a community entry (kaggle_task/community_entry.py), {"id", "strategy", "salt"}. The model then plays
+    as ``<model>+<id>`` with the entry's strategy notes, nobody may chat, and the dice seeds include the salt the
+    site handed this run."""
     from bench import kaggle_pool as pool
     from bench.match import MatchRunner
 
     logging.getLogger("httpx").setLevel(logging.WARNING)    # one line per model call would bury the game log
     settings, results = {**SETTINGS, **settings}, []
+    salt = ""
+    if entry:
+        settings["max_messages_per_turn"] = 0    # a strategy prompt must not reach the opponent through chat
+        salt = str(entry.get("salt") or "")
 
     def seat(name, proxy_id=None):
         if name in (seats or {}):
@@ -233,9 +262,13 @@ def play(model: str, fixtures: List[Tuple[str, str]], available=(), log=print, s
         return {"name": name, "provider": "kaggle", "model": proxy_id or find_model(name, available)}
 
     me = seat(pool.key(model), model)
+    community = None
+    if entry:
+        me = {**me, "name": pool.entry_key(model, entry["id"]), "strategy": entry.get("strategy") or ""}
+        community = {"entry": entry["id"], "key": me["name"], "salt": salt}
     for n, (opponent, side) in enumerate(fixtures, 1):
         home, away = (me, seat(opponent)) if side == "home" else (seat(opponent), me)
-        match_seed = pool.seed(model, opponent)
+        match_seed = pool.seed(me["name"] if entry else model, opponent, salt)
         safe_name = re.sub(r"[^A-Za-z0-9.-]+", "-", model)
         # unique, since a game may be played again after a failure; ends in the side (see conversations)
         match_id = f"kaggle-{safe_name}-{match_seed}-{uuid.uuid4().hex[:8]}-{side}"
@@ -249,7 +282,8 @@ def play(model: str, fixtures: List[Tuple[str, str]], available=(), log=print, s
         runner = MatchRunner(match_id, home, away, settings, seed=match_seed,
                              transcript=True, event_sink=_progress(log, events, stop_if_unavailable))
         r = runner.run()
-        match = save_replay(runner, r, events, side, started)
+        match = save_replay(runner, r, events, side, started,
+                            community=community and {**community, "side": side})
         if not match["admissible"]:
             cause = (r["infra_error"] or r["error"] or runner.drivers["home"].crashed
                      or runner.drivers["away"].crashed or "see the log")
@@ -272,9 +306,10 @@ def replay_dir() -> str:
     return d
 
 
-def save_replay(runner, result: dict, events: List[dict], side: str, started: float) -> dict:
+def save_replay(runner, result: dict, events: List[dict], side: str, started: float,
+                community: Optional[dict] = None) -> dict:
     """One finished game as ``replays/<match_id>.zip``, with all the site needs to show it (kaggle_task/README.md).
-    Returns its ``match.json``."""
+    Returns its ``match.json``. ``community``: the entry the game was played for, if any."""
     from bench.storage import pack_frames
     from bench.transcript import transcript_path
 
@@ -287,12 +322,17 @@ def save_replay(runner, result: dict, events: List[dict], side: str, started: fl
              "admissible": result["meta"]["admissible"],
              **{k: result[k] for k in ("home_score", "away_score", "winner", "duration", "error", "home_stats",
                                        "away_stats", "meta")}}
+    if community:
+        match["community"] = community
+    actions = runner.session.engine_actions
     path = os.path.join(replay_dir(), f"{runner.match_id}.zip")
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("match.json", json.dumps(match, default=str))
         z.writestr("frames.bin", pack_frames(runner.session.frames), zipfile.ZIP_STORED)   # already compressed
         z.writestr("timeline.json", json.dumps(runner.session.timeline, separators=(",", ":")))
         z.writestr("events.jsonl", "".join(json.dumps(e, default=str) + "\n" for e in events))
+        if actions is not None:   # everything the engine was given, to replay the game (bench/replay_check.py)
+            z.writestr("actions.json", json.dumps(actions, separators=(",", ":")))
         if os.path.exists(transcript_path(runner.match_id)):
             z.write(transcript_path(runner.match_id), "transcript.jsonl.gz", zipfile.ZIP_STORED)
     return match

@@ -40,21 +40,35 @@ class DriverLimits:
     max_truncation_streak: int = 3  # finish_reason=length with no tools; separate from illegal
     max_llm_errors: int = 4
     budget_usd: Optional[float] = None
+    max_messages_per_turn: int = 2   # 0 = no chat: send_message is not offered
+
+
+STRATEGY_MAX_CHARS = 2000
 
 
 def system_prompt(display_name: str, limits: DriverLimits, side: str, opponent_name: str = "another AI model",
-                  turns_per_half: int = 8) -> str:
+                  turns_per_half: int = 8, strategy: str = "") -> str:
+    """``strategy``: a community entry's own strategy notes (kaggle_task/community_entry.py), placed after the
+    rules and before how the harness works, so the harness rules have the last word. Empty for the benchmark."""
     you = "H (home)" if side == "home" else "A (away)"
     reply_rule = ""
     if limits.reply_time_limit > 0:
         reply_rule = (f"- One reply may run for at most {int(limits.reply_time_limit)} seconds. A reply still thinking "
                       "then is stopped: you get back the end of\n  your thinking so far and one short reply (little "
                       "thinking) to act on it.\n")
+    chat_rule = (f"- You may talk to your opponent with send_message (max {limits.max_messages_per_turn} per turn). "
+                 "Spectators can read the chat." if limits.max_messages_per_turn > 0
+                 else "- There is no chat with your opponent in this game.")
+    strategy = (strategy or "").strip()
+    if len(strategy) > STRATEGY_MAX_CHARS:
+        raise ValueError(f"the strategy notes are {len(strategy)} characters, over the {STRATEGY_MAX_CHARS} limit")
+    strategy_block = (f"YOUR COACH'S STRATEGY NOTES (written by whoever entered you; the rules above and below still "
+                      f"apply)\n{strategy}\n\n" if strategy else "")
     return f"""You are {display_name}, the coach of a Blood Bowl team in an AI benchmark tournament. Your opponent is \
 {opponent_name}, another AI model. You control the {you} players. You act ONLY by calling the provided tools (an MCP server).
 
 {RULES_PRIMER.replace("8 turns per half", f"{turns_per_half} turns per half")}
-HOW THIS WORKS
+{strategy_block}HOW THIS WORKS
 - Whenever you are needed (your team turn, setup, coin toss, kick-off, block dice, re-rolls, ...) you receive the full situation.
 - Call action tools (move, block, blitz, pass_ball, handoff, foul, take_action, end_turn). Each returns what happened
   and your next pending decision. Resolve interrupting decisions (block dice, push squares, re-rolls) with take_action.
@@ -67,14 +81,15 @@ last game action, or running out of budget, ends your turn automatically.
   characters: use it for rules, lessons and plans worth keeping. Rewrite it with the `notes` of end_turn (or
   update_notes at any time). Every write replaces the whole notebook, so carry over each lesson that still applies.
   You see the board at every decision, so there is no need to copy positions into it.
-{reply_rule}- You may talk to your opponent with send_message (max 2 per turn). Spectators can read the chat.
+{reply_rule}{chat_rule}
 - Always answer with a tool call. Keep any text you write very short."""  # noqa: E501 (the prompt's own line breaks)
 
 
 class SeatDriver:
     def __init__(self, session: GameSession, seat: Seat, llm, display_name: str, limits: DriverLimits,
-                 opponent_name: str = "another AI model"):
+                 opponent_name: str = "another AI model", strategy: str = ""):
         self.session = session
+        self.strategy = strategy or ""
         self.opponent_name = opponent_name
         self.seat = seat
         self.llm = llm
@@ -156,7 +171,8 @@ class SeatDriver:
                 listed = await client.list_tools()
                 oa_tools = [{"type": "function", "function": {
                     "name": t.name, "description": t.description or "",
-                    "parameters": t.input_schema}} for t in listed.tools]
+                    "parameters": t.input_schema}} for t in listed.tools
+                    if self.limits.max_messages_per_turn > 0 or t.name != "send_message"]
                 self._oa_tools = oa_tools
                 while True:
                     d = await anyio.to_thread.run_sync(self.seat.wait_for_decision)
@@ -306,7 +322,8 @@ class SeatDriver:
         self.usage["episodes"] += 1
         self.session.log_event(self.seat.side, "episode", {"key": key, "our_turn": d.our_turn, "proc": d.proc})
         messages = [{"role": "system", "content": system_prompt(self.display_name, self.limits, self.seat.side,
-                                                                self.opponent_name, game.config.rounds)},
+                                                                self.opponent_name, game.config.rounds,
+                                                                self.strategy)},
                     {"role": "user", "content": self._intro(d)}]
         self.session.transcript.write("episode", self.seat.side, episode=key, our_turn=d.our_turn, proc=d.proc,
                                       half=turn_id[0], turn=turn_id[1], messages=messages)

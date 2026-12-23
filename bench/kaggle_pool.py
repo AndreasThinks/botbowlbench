@@ -106,9 +106,16 @@ def fixtures(model: str, results: List[dict], available=None) -> List[Tuple[str,
     return out
 
 
-def seed(a: str, b: str) -> int:
-    """The dice seed of a pairing: the same at home and away, different from pairing to pairing."""
-    return zlib.crc32(" ".join(sorted((key(a), key(b)))).encode()) % 1_000_000
+def entry_key(model: str, entry: str) -> str:
+    """A community entry's name in the pool: the model's, then the entry's, e.g. gemini-3.8-flash+zone-defence."""
+    return f"{key(model)}+{entry}"
+
+
+def seed(a: str, b: str, salt: str = "") -> int:
+    """The dice seed of a pairing: the same at home and away, different from pairing to pairing. A community entry's
+    games add the salt the site handed its run, so nobody knows them before the run starts."""
+    names = " ".join(sorted((key(a), key(b))))
+    return zlib.crc32((f"{names} {salt}" if salt else names).encode()) % 1_000_000
 
 
 def rating(model: str, results: List[dict]) -> Tuple[float, float]:
@@ -118,9 +125,13 @@ def rating(model: str, results: List[dict]) -> Tuple[float, float]:
 
 
 def row(match: dict) -> dict:
-    """What the pool keeps of a game, from its replay's ``match.json``."""
-    return {"match_id": match["match_id"], "home_model": key(match["home_model"] or SCRIPTED),
-            "away_model": key(match["away_model"] or SCRIPTED),
+    """What the pool keeps of a game, from its replay's ``match.json``. A community entry plays under its entry
+    name."""
+    names = {s: key(match[f"{s}_model"] or SCRIPTED) for s in ("home", "away")}
+    community = match.get("community")
+    if community:
+        names[community["side"]] = community["key"]
+    return {"match_id": match["match_id"], "home_model": names["home"], "away_model": names["away"],
             **{k: match[k] for k in ("home_score", "away_score", "winner", "seed", "turns_per_half")},
             "protocol": match["meta"]["harness"]["protocol_version"], "git_sha": match["git_sha"],
             "finished_at": round(match["finished_at"]),

@@ -65,6 +65,8 @@ def _read(data: bytes) -> dict:
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
         names = set(z.namelist())
+        if sum(i.file_size for i in z.infolist()) > 4 * MAX_BYTES:
+            raise ReplayError("the replay unpacks to more than it should")
         missing = {"match.json", "frames.bin", "timeline.json", "events.jsonl"} - names
         if missing:
             raise ReplayError(f"not a Kaggle replay: {', '.join(sorted(missing))} missing")
@@ -134,9 +136,10 @@ def import_replay(data: bytes, extra: Optional[dict] = None) -> dict:
     r = _read(data)
     gid = r["match"]["match_id"]
     s = summary(r, extra)
-    if s.get("task") == kaggle_pool.TASK and s["admissible"]:
+    if s["admissible"] and (s.get("task") == kaggle_pool.TASK or s.get("community")):
         try:
-            s["pool"] = kaggle_pool.row(r["match"])
+            # a community entry's game (bench/community.py) is rated apart from the league, never in it
+            s["community_pool" if s.get("community") else "pool"] = kaggle_pool.row(r["match"])
         except (KeyError, TypeError) as e:
             raise ReplayError(f"match.json lacks what the ratings need: {e!r}")
     with _lock:

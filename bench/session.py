@@ -118,6 +118,18 @@ class BenchGame(Game):
             self.home_agent.session.on_touchdown(outcome.team)
 
 
+def action_record(game, action) -> Optional[list]:
+    """One action handed to the engine, in a form that survives a reload of the teams (player ids are new uuids
+    every time a roster is loaded): [action type, x, y, player] with the player as "H3"/"A3" (team, shirt number).
+    Replaying every record in order through a game with the same seed and settings reproduces it exactly
+    (bench/replay_check.py)."""
+    if action is None:
+        return None
+    pos, p = action.position, action.player
+    who = None if p is None else ("H" if p.team is game.state.home_team else "A") + str(p.nr)
+    return [action.action_type.name, None if pos is None else pos.x, None if pos is None else pos.y, who]
+
+
 class Seat(Agent):
     """A botbowl Agent whose decisions are supplied by an external driver thread."""
 
@@ -152,6 +164,8 @@ class Seat(Agent):
     def act(self, game):
         kind = optional_choice(game)
         action = self._act(game)
+        if self.session.engine_actions is not None:
+            self.session.engine_actions.append(action_record(game, action))
         if kind is not None:   # a forced/default action declines, and counts as declining
             self.counters["offers:" + kind] += 1
             if action is not None and action.action_type == OPTIONAL_CHOICES[kind]:
@@ -264,6 +278,9 @@ class GameSession:
         self.messages: List[dict] = []
         self.reflections: List[dict] = []
         self.action_log: dict = {"home": [], "away": []}
+        # every action given to the engine, both seats, in order (action_record); None once incomplete (a game
+        # resumed from a checkpoint taken before this was kept)
+        self.engine_actions: Optional[list] = []
         self.time_capped = False
         self.harness_errors: List[str] = []
         self.seed = seed
@@ -368,7 +385,8 @@ class GameSession:
             shared = pickle.dumps({
                 "messages": self.messages, "reflections": self.reflections, "action_log": self.action_log,
                 "harness_errors": self.harness_errors, "frames": self.frames, "timeline": self.timeline,
-                "time_capped": self.time_capped}, protocol=pickle.HIGHEST_PROTOCOL)
+                "time_capped": self.time_capped, "engine_actions": self.engine_actions},
+                protocol=pickle.HIGHEST_PROTOCOL)
         seats = {s.side: {"counters": dict(s.counters), "report_cursor": s.report_cursor,
                           "msg_cursor": s.msg_cursor, "autopilot": s.autopilot, "notes": s.notes,
                           "autopilot_reason": s.autopilot_reason}
@@ -386,6 +404,7 @@ class GameSession:
         self.action_log = shared["action_log"]
         self.harness_errors = shared["harness_errors"]
         self.time_capped = shared["time_capped"]
+        self.engine_actions = shared.get("engine_actions")
         # the last frame is the turn-start position; it is recorded again when the game re-enters Seat.act
         self.frames = shared["frames"][:-1]
         self.timeline = shared["timeline"][:-1]

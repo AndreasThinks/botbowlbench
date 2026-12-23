@@ -853,3 +853,24 @@ main:focus { outline: none; }
 .kg-facts p { margin: 0; font-size: .9rem; }
 @media (max-width: 900px) { .kg-facts { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .kg-facts { grid-template-columns: 1fr; } }
+
+/* community entries (bench/templates/community*.html) */
+.cm-form { display: grid; gap: 12px; max-width: 720px; }
+.cm-form label { display: grid; gap: 4px; font-weight: 600; font-size: .9rem; }
+.cm-form label .muted { font-weight: 400; font-size: .8rem; }
+.cm-form input, .cm-form textarea { font: inherit; font-weight: 400; padding: 8px 10px; border: 1px solid var(--border); background: var(--surface-1); color: inherit; border-radius: 0; }
+.cm-form textarea { font-family: var(--mono); font-size: .85rem; resize: vertical; }
+.cm-form .btn { justify-self: start; }
+.cm-inline { grid-template-columns: 1fr auto; max-width: 720px; margin-top: 6px; }
+.cm-error { color: var(--critical); margin: 0; }
+.cm-steps { padding-left: 20px; display: grid; gap: 14px; }
+.cm-code { font: .8rem var(--mono); background: var(--surface-2); padding: 8px 10px; overflow-x: auto; margin: 6px 0; white-space: pre; }
+.cm-checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; font-size: .88rem; }
+.cm-checks .mark { font-family: var(--mono); font-weight: 700; }
+.cm-checks .ok .mark { color: var(--good); }
+.cm-checks .bad .mark { color: var(--critical); }
+.cm-notes { white-space: pre-wrap; font: .85rem var(--mono); margin: 0; }
+.small { font-size: .82rem; }
+.cm-checks details summary { cursor: pointer; list-style: none; }
+.cm-checks details summary::-webkit-details-marker { display: none; }
+.cm-checks details .cm-checks { margin: 4px 0 6px 18px; }

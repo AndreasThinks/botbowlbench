@@ -65,6 +65,8 @@ const MATCH_ID = {{ match_id|tojson }};
 // a Kaggle benchmark game (/kaggle/<id>) is a finished replay served from its own API, with no model pages
 const KAGGLE = {{ (kaggle or false)|tojson }};
 const API = {{ (api_base or "/api/matches/" ~ match_id)|tojson }};
+// a community entry's game: a Kaggle replay listed under /community/<entry>
+const COMMUNITY = {{ (community or none)|tojson }};
 let match = null, events = [], lastId = 0, boardMode = null;
 const FRAME_SPEED_DEFAULT = 2;
 
@@ -259,7 +261,8 @@ document.addEventListener("keydown", (e) => {
 function renderCrumb() {
   const crumb = document.getElementById("crumb"); crumb.innerHTML = "";
   if (match.tournament) crumb.append(h("a", { href: `/tournaments/${match.tournament.id}` }, match.tournament.name));
-  if (KAGGLE) crumb.append(h("a", { href: "/kaggle" }, "Kaggle benchmark"), h("span", { class: "badge", role: "note", style: { marginLeft: "6px" }, title: "Played on Kaggle, not counted in this site's ratings" }, "Not rated here"));
+  if (COMMUNITY) crumb.append(h("a", { href: "/community" }, "Community entries"), " · ", h("a", { href: `/community/${encodeURIComponent(COMMUNITY)}` }, COMMUNITY), h("span", { class: "badge", role: "note", style: { marginLeft: "6px" }, title: "Run on the entrant's own Kaggle quota and verified by this site, not counted in any league" }, "Self-run, verified"));
+  else if (KAGGLE) crumb.append(h("a", { href: "/kaggle" }, "Kaggle benchmark"), h("span", { class: "badge", role: "note", style: { marginLeft: "6px" }, title: "Played on Kaggle, not counted in this site's ratings" }, "Not rated here"));
   crumb.append(` · ${match.away_name} (away) vs ${match.home_name} (home)`);
   const spoiler = R.active && R.hide && R.idx < R.points.length - 1;
   if (match.status === "completed" && !spoiler) crumb.append(" · ", h("b", {}, finalText().replace("Full time · ", "")));
@@ -270,7 +273,8 @@ function renderCrumb() {
   if (match.meta && match.meta.archive) crumb.append(h("span", { class: "badge", role: "note" }, `Excluded from ratings: ${match.meta.archive.reason}`));
   const links = document.getElementById("links"); links.innerHTML = "";
   if (match.has_transcript) links.append(h("a", { href: `${API}/transcript` }, "Transcript"));
-  if (KAGGLE) links.append(h("a", { href: `${API}/replay.zip` }, "Replay file"), h("a", { href: "/kaggle" }, "All Kaggle games"));
+  if (COMMUNITY) links.append(h("a", { href: `${API}/replay.zip` }, "Replay file"), h("a", { href: `/community/${encodeURIComponent(COMMUNITY)}` }, "All this entry's games"));
+  else if (KAGGLE) links.append(h("a", { href: `${API}/replay.zip` }, "Replay file"), h("a", { href: "/kaggle" }, "All Kaggle games"));
   else links.append(h("a", { href: "/matches" }, "All matches"));
 }
 

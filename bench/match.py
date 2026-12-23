@@ -97,6 +97,7 @@ def limits_for(model_cfg: dict, settings: dict) -> DriverLimits:
         max_illegal_streak=max_illegal,
         max_truncation_streak=int(settings.get("max_truncation_streak", max_illegal)),
         budget_usd=own_or_shared("budget_usd_per_game"),
+        max_messages_per_turn=int(settings.get("max_messages_per_turn", 2)),
     )
 
 
@@ -140,7 +141,7 @@ class MatchRunner:
             llm = make_llm(cfg, seat, api_key)
             opp = away_cfg if side == "home" else home_cfg
             self.drivers[side] = SeatDriver(self.session, seat, llm, cfg["name"], limits_for(cfg, settings),
-                                            opponent_name=opp["name"])
+                                            opponent_name=opp["name"], strategy=cfg.get("strategy") or "")
         self.max_game_seconds = float(settings.get("max_game_minutes", 180)) * 60
         self.elapsed_before = 0.0      # game time played before a restart
         self.resumes = []

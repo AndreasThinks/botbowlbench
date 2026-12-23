@@ -50,3 +50,20 @@ Each game is saved as `botbowl-data/replays/<match_id>.zip` in the run's output,
 - `frames.bin` and `timeline.json`: the site's own `.frames` and `.timeline.json` files (`bench/storage.py`)
 - `events.jsonl`: the match feed, one `{ts, side, kind, payload}` per line, as in the site's `events` table
 - `transcript.jsonl.gz`: the full transcript (`bench/transcript.py`)
+
+## Community entries
+
+`community_entry.py` is the notebook for community entries (bench/community.py, the site's /community page). Anyone
+registers an entry on the site (name, Kaggle account, Kaggle model, strategy notes of up to 2,000 characters) and gets
+this notebook back with those filled in, a token, and `REF` pinned to the site's commit. They push it as a benchmark task
+on their own account, run it once with that model on their own quota, publish it, and give the site the notebook's
+address.
+
+- The entry plays as `<model>+<entry>` against 5 league models spread across the ratings, home and away, with its notes
+  in the system prompt and chat turned off. Its games never reach `results.jsonl` or the league.
+- At the start of a run the notebook asks the site for a salt, which goes into every game's dice seed. Every request is
+  counted, and only the first salt's games can be verified.
+- The site verifies from Kaggle's own copies (`kaggle kernels pull/output <owner>/<notebook>/<version>`), never from an
+  upload: the code cells must equal the notebook it gave out, Kaggle's run record must name the registered model, and
+  every game's recorded actions (`actions.json` in each replay) are replayed through the engine to confirm its score.
+- The server needs `COMMUNITY_ENTRIES=1` to take registrations and Kaggle credentials (`KAGGLE_API_TOKEN`) to verify.
