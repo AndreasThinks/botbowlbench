@@ -12,7 +12,7 @@ import time
 from flask import (Flask, Response, abort, jsonify, render_template, request, send_file, send_from_directory,
                    stream_with_context)
 
-from bench import config, db, export, kaggle_store, model_info, ratings, repairs, version
+from bench import config, db, export, kaggle_pool, kaggle_store, model_info, ratings, repairs, version
 from bench import health as tripwire
 from bench.scheduler import get_bench
 from bench.storage import frame_json, load_frames, load_timeline
@@ -669,14 +669,10 @@ def create_app(start_scheduler: bool = True) -> Flask:
 
     @app.route("/api/kaggle/ratings")
     def api_kaggle_ratings():
-        """The Kaggle pool's ratings, as the Kaggle task computes them (kaggle_task/results.jsonl and
-        bench/kaggle_pool.py), so the page agrees with Kaggle. A separate pool: never mixed with this site's ratings."""
-        try:
-            from bench import kaggle_pool
-        except ImportError:
-            return jsonify({"models": [], "turns_per_half": None})
+        """The Kaggle pool's ratings, from the same games and code as the Kaggle task (bench/kaggle_pool.py). A
+        separate pool: never mixed with this site's ratings."""
         tph = request.args.get("turns_per_half", 4, type=int)
-        results = kaggle_pool.load(turns_per_half=tph)
+        results = [r for r in kaggle_store.results() if r["turns_per_half"] == tph]
         rows = kaggle_pool.table(results) if results else []
         names = {}
         for g in kaggle_store.list_games():
@@ -687,6 +683,11 @@ def create_app(start_scheduler: bool = True) -> Flask:
             r["cost"] = round(sum(x[f"{s}_cost"] for x in results for s in ("home", "away")
                                   if x[f"{s}_model"] == r["model"]), 4)
         return jsonify({"models": rows, "turns_per_half": tph, "games": len(results)})
+
+    @app.route("/api/kaggle/results")
+    def api_kaggle_results():
+        """The games behind the ratings. Each run of the Kaggle task starts by reading them."""
+        return jsonify({"results": kaggle_store.results()})
 
     @app.route("/api/kaggle/games/<game_id>")
     def api_kaggle_game(game_id):

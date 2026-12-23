@@ -8,9 +8,8 @@
 # from the top to the bottom of the current ratings, home and away.
 #
 # **Score:** a rating on the Elo scale with the half-width of its 95% range, fitted over every game so far. 1000 is
-# average. A run plays only the games its model still needs, and reads the others from `kaggle_task/results.jsonl` in the
-# repository. A score therefore dates from its run: running a model again updates it to the current pool, without
-# replaying anything.
+# average. A run plays only the games its model still needs, and reads the others from the site below. A score
+# therefore dates from its run: running a model again updates it to the current pool, without replaying anything.
 #
 # **Watch the games:** every game can be replayed move by move, with the models' reasoning, at
 # [botbowlbench.com/kaggle](https://botbowlbench.com/kaggle), which also shows the latest ratings of all models.
@@ -59,7 +58,7 @@ TURNS_PER_HALF = int(os.environ.get("BOTBOWL_TURNS", 4))   # a full game has 8; 
                          "Score: Elo-scale rating over all games, with its 95% range. "
                          "Replays and latest ratings: https://botbowlbench.com/kaggle")
 def bot_bowl_league(llm) -> tuple[float, float]:
-    stored = kaggle_pool.load(turns_per_half=TURNS_PER_HALF)
+    stored = kaggle_pool.load(TURNS_PER_HALF, more=kaggle_pool.fetch())
     fixtures = kaggle_pool.fixtures(llm.model, stored, kbench.llms)
     print(f"{len(stored)} stored games; {len(fixtures)} to play: {fixtures}")
     played = kaggle.play(llm.model, fixtures, kbench.llms, turns_per_half=TURNS_PER_HALF)

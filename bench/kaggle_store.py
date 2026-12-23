@@ -19,7 +19,7 @@ import time
 import zipfile
 from typing import Dict, List, Optional
 
-from bench import config
+from bench import config, kaggle_pool
 
 REPLAY_FORMAT = 1
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$")
@@ -134,6 +134,11 @@ def import_replay(data: bytes, extra: Optional[dict] = None) -> dict:
     r = _read(data)
     gid = r["match"]["match_id"]
     s = summary(r, extra)
+    if s.get("task") == kaggle_pool.TASK and s["admissible"]:
+        try:
+            s["pool"] = kaggle_pool.row(r["match"])
+        except (KeyError, TypeError) as e:
+            raise ReplayError(f"match.json lacks what the ratings need: {e!r}")
     with _lock:
         for path, body in ((zip_path(gid), data), (_path(gid, "json"), json.dumps(s).encode("utf-8"))):
             with open(path + ".tmp", "wb") as f:
@@ -166,6 +171,11 @@ def list_games() -> List[dict]:
                 continue
     out.sort(key=lambda g: g.get("finished_at") or g.get("imported_at") or 0, reverse=True)
     return out
+
+
+def results() -> List[dict]:
+    """Every game that counts for the Kaggle ratings: the repository's results file plus the league games imported."""
+    return kaggle_pool.load(more=[g["pool"] for g in list_games() if "pool" in g])
 
 
 def get_summary(gid: str) -> Optional[dict]:

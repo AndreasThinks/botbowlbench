@@ -134,9 +134,28 @@ def test_kaggle_ratings_come_from_the_pool(played, tmp_path, monkeypatch):
     path = tmp_path / "results.jsonl"
     path.write_text("".join(json.dumps(r) + "\n" for r in rows))
     monkeypatch.setattr(kaggle_pool, "RESULTS", str(path))
-    monkeypatch.setattr(kaggle_pool.load, "__defaults__", (str(path), None))
     r = c.get("/api/kaggle/ratings").json
     assert r["games"] == 3 and [x["model"] for x in r["models"]] == ["test-model", "scripted-bot"]
     top, bot = r["models"]
     assert (top["name"], top["played"], top["wins"], top["cost"]) == ("google/test-model", 3, 3, 1.5)
     assert bot["name"] == "Bot Bowl scripted bot" and top["elo"] > bot["elo"]
+
+
+def test_an_uploaded_league_game_is_rated_at_once(played, monkeypatch, tmp_path):
+    from bench import kaggle_pool
+    c, m, blob, timeline, events = played
+    monkeypatch.setattr(kaggle_pool, "RESULTS", str(tmp_path / "none.jsonl"))
+    monkeypatch.setenv("ADMIN_TOKEN", "secret")
+
+    def upload(task, **match):
+        r = c.post(f"/api/admin/kaggle/replays?task={task}", headers={"Authorization": "Bearer secret"},
+                   data=replay_zip(m, blob, timeline, events, **match))
+        assert r.status_code == 200
+    upload("bot-bowl-vs-house-model", match_id="other-task")
+    upload(kaggle_pool.TASK, match_id="unscored", admissible=False)
+    assert c.get("/api/kaggle/ratings").json["models"] == [] == c.get("/api/kaggle/results").json["results"]
+    upload(kaggle_pool.TASK)
+    assert {x["model"] for x in c.get("/api/kaggle/ratings").json["models"]} == {"test-model", "house"}
+    # what a Kaggle run reads back is what the site rated
+    stored = kaggle_pool.load(4, more=c.get("/api/kaggle/results").json["results"])
+    assert [r["match_id"] for r in stored] == ["kaggle-test-model-1-abcd1234-home"]

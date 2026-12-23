@@ -7,8 +7,10 @@ model still needs and returns its rating. `bench/kaggle_pool.py` picks the oppon
 - The six `SEEDS` (five models and the free scripted bot) all play each other, home and away. Between two of the models,
   each one's run plays its home game.
 - A model added later plays 5 opponents spread across the current ratings, home and away: always 10 games.
-- `results.jsonl` holds every game that counts. A run can't see other runs, so add its games to this file and commit it
-  before running a newcomer, or before running again a model that was cut short.
+- A run can't see other runs, so the site keeps the games for all of them. `kaggle-sync.yml` uploads finished runs' games
+  every half hour, the site rates them at once, and each run starts by reading them from `/api/kaggle/results`. If the
+  site can't be reached the run stops, since it would otherwise pay to play stored games again.
+- `results.jsonl` has the first games. They always count, with those on the site; nothing needs to be added to it.
 - The number on Kaggle dates from the model's last run. Running it again when all its games are stored plays nothing,
   costs nothing and updates its rating.
 - Claude Haiku 5.5's two games of 2026-12-22 are left out of `results.jsonl`: the harness rejected some of its calls over
@@ -21,10 +23,12 @@ kaggle benchmarks tasks push bot-bowl-league -f kaggle_task/bot_bowl_task.py --w
 kaggle benchmarks tasks models         # model names
 kaggle benchmarks tasks run bot-bowl-league -m <model> --wait
 kaggle benchmarks tasks download bot-bowl-league -o out
-python -m bench.kaggle_pool out        # adds the games to results.jsonl and prints the ratings
+ADMIN_TOKEN=... python -m bench kaggle-import out --url https://botbowlbench.com   # uploads the new games
+python -m bench.kaggle_pool            # prints the current ratings
 ```
 
-- Every push also runs the task with Kaggle's default model (Gemini 3.8 Flash in December 2026).
+- Every push also runs the task with Kaggle's default model (Gemini 3.8 Flash in December 2026). It also hides the
+  earlier version's runs from `tasks download`, so make sure their games are on the site first.
 - Measured 2026-12-22, per short game and side: Gemini 3.8 Flash $0.50, GPT-6.2 Sol $0.31, Claude Haiku 5.5 $0.03. A game
   took 8 to 25 minutes. The free quota is $10 a day and $100 a month, and both sides of a game are paid from it.
 - The "Kaggle benchmark task" GitHub Actions workflow runs the same commands with the `KAGGLE_API_TOKEN` secret.
