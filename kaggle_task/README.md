@@ -33,12 +33,27 @@ python -m bench.kaggle_pool            # prints the current ratings
   took 8 to 25 minutes. The free quota is $10 a day and $100 a month, and both sides of a game are paid from it.
 - The "Kaggle benchmark task" GitHub Actions workflow runs the same commands with the `KAGGLE_API_TOKEN` secret.
 - `kaggle benchmarks tasks publish` makes the task public, and its notebook too by default.
-- `REF` in the task file picks the version of this repo. Pin it to a commit before publishing.
+- `REF` in the task file pins the commit of this repo that runs play with. Change it only for a new version of the task.
 - Games are 2 x 4 turns, half a full game. `BOTBOWL_TURNS` overrides that; each length has its own ratings.
 - A game cut short by Kaggle (quota, bad key, model unavailable) raises an error instead of returning a score.
 - Every model calls the tools as JSON text, not through the API's own tool calling: GPT-6.2 Sol refuses tools on Model
   Proxy while it reasons, and forced tool calls switch Claude's thinking off.
 - Scores aren't comparable with the site's ratings: games are shorter and Kaggle chooses how models are served.
+
+## New models
+
+`kaggle-auto.yml` checks every three hours for models Kaggle has started offering and runs one when the quota allows
+(`bench/kaggle_auto.py`). It is off until the repository variable `KAGGLE_AUTO_ADD` is `on`.
+
+- Only on a fresh daily quota ($9 of $10 left) and with $20 of the month kept back, one run at a time, at most 4 new
+  models a calendar month. A run spends at most one day's quota; a model cut short by it finishes on the next days
+  before another one starts.
+- From a model's first games it estimates the cost of all 10. Over $25, or after 2 runs that added no game, the model is
+  parked in a GitHub issue and nothing else is added until a person settles it. Each new model also gets a notice issue.
+- Models offered before it started are listed in `models.json` (`known`) and are only run by hand. Put a model in `skip`
+  to keep it out.
+- Repository variables `MAX_NEW_PER_MONTH`, `MAX_MODEL_USD`, `MIN_DAILY` and `MIN_MONTHLY` change the limits. "Run
+  workflow" with "dry run" shows the decision without running anything.
 
 ## Replays
 

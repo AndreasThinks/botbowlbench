@@ -1,0 +1,72 @@
+name: Kaggle new models
+
+# Checks every three hours whether Kaggle offers a model the league doesn't have yet, and runs it (10 games) when the
+# free quota allows: see bench/kaggle_auto.py for the limits. kaggle-sync.yml then uploads its games as usual. A model
+# that would cost too much, or keeps failing, is parked in a GitHub issue instead.
+#
+# Off until the repository variable KAGGLE_AUTO_ADD is set to "on" (Settings > Secrets and variables > Actions >
+# Variables). "Run workflow" with "dry run" ticked shows what it would do, at no cost. Optional variables change the
+# limits: MAX_NEW_PER_MONTH (4), MAX_MODEL_USD (25), MIN_DAILY (9), MIN_MONTHLY (20).
+on:
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only show what it would do
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: kaggle     # never alongside a run started with kaggle.yml
+
+jobs:
+  check:
+    if: github.event_name == 'workflow_dispatch' || vars.KAGGLE_AUTO_ADD == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+      MAX_NEW_PER_MONTH: ${{ vars.MAX_NEW_PER_MONTH }}
+      MAX_MODEL_USD: ${{ vars.MAX_MODEL_USD }}
+      MIN_DAILY: ${{ vars.MIN_DAILY }}
+      MIN_MONTHLY: ${{ vars.MIN_MONTHLY }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - run: pip install -q kaggle==2.2.6 requests
+    - name: Decide
+      run: |
+        python -m bench.kaggle_auto decision.json
+        cat <(jq -r .summary decision.json) >> "$GITHUB_STEP_SUMMARY"
+        echo "action=$(jq -r .action decision.json)" >> "$GITHUB_ENV"
+        echo "model=$(jq -r '.model // ""' decision.json)" >> "$GITHUB_ENV"
+        echo "slug=$(jq -r '.slug // ""' decision.json)" >> "$GITHUB_ENV"
+    - name: Start the run (the games are uploaded by kaggle-sync.yml once it ends)
+      if: env.action == 'run' && env.DRY_RUN != 'true'
+      run: |
+        kaggle benchmarks tasks run bot-bowl-league -m "$slug"
+        title="Kaggle: $model joined the league"
+        if [ -z "$(gh issue list --state all --search "in:title \"$title\"" --json number --jq '.[].number')" ]; then
+          gh issue create --title "$title" --body "$(jq -r .summary decision.json)
+
+        Its games appear on https://botbowlbench.com/kaggle as each run ends. This issue is only a notice: close it when you like.
+        Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        fi
+    - name: Park the model in an issue
+      if: env.action == 'park' && env.DRY_RUN != 'true'
+      run: |
+        title="Kaggle: $model is parked"
+        if [ -z "$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[].number')" ]; then
+          gh issue create --title "$title" --body "$(jq -r .summary decision.json)
+
+        Nothing else is added until this is settled. To go on: add \`$model\` to \`skip\` in kaggle_task/models.json to drop it, or raise the MAX_MODEL_USD repository variable to let it finish, then close this issue.
+        Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        fi

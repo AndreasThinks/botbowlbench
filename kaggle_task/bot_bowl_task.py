@@ -23,7 +23,7 @@ import subprocess
 import sys
 
 REPO = "https://github.com/AndreasThinks/botbowlbench"
-REF = "main"    # pin to a commit before publishing, so scores stay comparable
+REF = "68833a97621c8875856c8775a0ee8c64e7d27488"    # pinned, so every score comes from the same rules
 ENGINE = os.environ.get("BOTBOWL_DIR", "/kaggle/working/botbowlbench")
 
 
