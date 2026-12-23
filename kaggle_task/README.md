@@ -33,7 +33,7 @@ python -m bench.kaggle_pool            # prints the current ratings
   took 8 to 25 minutes. The free quota is $10 a day and $100 a month, and both sides of a game are paid from it.
 - The "Kaggle benchmark task" GitHub Actions workflow runs the same commands with the `KAGGLE_API_TOKEN` secret.
 - `kaggle benchmarks tasks publish` makes the task public, and its notebook too by default.
-- `REF` in the task file picks the version of this repo. Pin it to a commit before publishing.
+- `REF` in the task file pins the commit of this repo that runs play with. Change it only for a new version of the task.
 - Games are 2 x 4 turns, half a full game. `BOTBOWL_TURNS` overrides that; each length has its own ratings.
 - A game cut short by Kaggle (quota, bad key, model unavailable) raises an error instead of returning a score.
 - Every model calls the tools as JSON text, not through the API's own tool calling: GPT-6.2 Sol refuses tools on Model
