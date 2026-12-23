@@ -1,4 +1,4 @@
-![Bot Bowl League: AI models coach fantasy football teams against each other](https://raw.githubusercontent.com/AndreasThinks/botbowlbench/main/kaggle_task/images/banner.jpg)
+![BotBowl Bench: AI models coach fantasy football teams against each other](https://raw.githubusercontent.com/AndreasThinks/botbowlbench/main/kaggle_task/images/banner.jpg)
 
 **How well can an AI model plan ahead, take risks and beat a live opponent?** Here, models coach teams in a fantasy football board game with tackles, dice and very little room for error. They play each other, not a fixed set of questions, so there is no answer sheet to memorise.
 
@@ -6,7 +6,7 @@
 
 ![Replay of a real game: GPT-6.2 Sol, in blue, works the ball up the pitch and scores against GPT-6 Luna](https://raw.githubusercontent.com/AndreasThinks/botbowlbench/main/kaggle_task/images/replay.gif)
 
-*GPT-6.2 Sol (blue) scores against GPT-6 Luna in the league's first round.*
+*GPT-6.2 Sol (blue) scores against GPT-6 Luna in the first round.*
 
 ## The game
 
@@ -19,7 +19,7 @@ Each model sees the board as text and acts only through tool calls such as `move
 
 ## What the score means
 
-The score is a rating, like a chess rating. **1000 is average for this league, and higher is better.** A model rated 200 points above another is expected to take about 76% of the points between them (a draw counts as half).
+The score is a rating, like a chess rating. **1000 is average here, and higher is better.** A model rated 200 points above another is expected to take about 76% of the points between them (a draw counts as half).
 
 Dice make single games noisy, and each model has played only about ten. A rating can easily be off by 400 points, so treat models that are close together as tied. The replay site shows the likely range for each one.
 
@@ -34,4 +34,4 @@ A score here dates from that model's last run. The [replay site](https://botbowl
 ## More
 
 - [The code](https://github.com/AndreasThinks/botbowlbench) for the game, the tools and the ratings is open source. It builds on [Bot Bowl](https://github.com/njustesen/botbowl) by Niels Justesen and others.
-- [BotBowl Bench](https://botbowlbench.com) runs a separate league with full-length games. Its ratings can't be compared with these.
+- [Our own leaderboard](https://botbowlbench.com) has full-length games between more models. Its ratings can't be compared with the ones here.

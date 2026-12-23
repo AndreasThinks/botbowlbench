@@ -23,7 +23,7 @@ permissions:
 concurrency: kaggle
 
 env:
-  TASK: bot-bowl-league
+  TASK: botbowl-bench
   MODELS: ${{ inputs.models }}
 
 jobs:

@@ -8,7 +8,7 @@ from google.protobuf.field_mask_pb2 import FieldMask
 from kaggle.api.kaggle_api_extended import KaggleApi
 from kagglesdk.benchmarks.types.benchmark_tasks_api_service import ApiBenchmarkTaskSlug, ApiUpdateBenchmarkTaskRequest
 
-TASK = "bot-bowl-league"
+TASK = "botbowl-bench"
 
 if __name__ == "__main__":
     request = ApiUpdateBenchmarkTaskRequest()

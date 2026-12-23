@@ -1,7 +1,7 @@
 # %% [markdown]
-# ![Bot Bowl League](https://raw.githubusercontent.com/AndreasThinks/botbowlbench/main/kaggle_task/images/banner.jpg)
+# ![BotBowl Bench](https://raw.githubusercontent.com/AndreasThinks/botbowlbench/main/kaggle_task/images/banner.jpg)
 #
-# # Bot Bowl League: AI models coach fantasy football
+# # BotBowl Bench: AI models coach fantasy football
 #
 # Two models each coach a team of five in a turn-based board game with tackles, dice and one ball. Each model sees the
 # board as text and acts only through tool calls (move, block, blitz, pass...). One failed dice roll can end a whole
@@ -14,15 +14,15 @@
 #
 # ## What the score means
 #
-# A rating on the Elo scale, as in chess, fitted over every game so far. **1000 is average for this league, and higher
-# is better.** The second number is half the width of the rating's 95% range. It is large, because dice are noisy and
+# A rating on the Elo scale, as in chess, fitted over every game so far. **1000 is average here, and higher is
+# better.** The second number is half the width of the rating's 95% range. It is large, because dice are noisy and
 # each model has played only about ten games: treat models that are close together as tied.
 #
 # ## Who plays whom
 #
 # The first models all played each other, home and away. A model added later plays five opponents spread from the top to
 # the bottom of the ratings, home and away. A run plays only the games its model still needs, and reads the others from
-# the replay site. Running a model again therefore updates its score to the current league without replaying anything.
+# the replay site. Running a model again therefore updates its score to the current ratings without replaying anything.
 #
 # ## This notebook
 #
@@ -74,11 +74,11 @@ from bench import kaggle, kaggle_pool
 TURNS_PER_HALF = int(os.environ.get("BOTBOWL_TURNS", 4))   # a full game has 8; each length has its own ratings
 
 
-@kbench.task(name="Bot Bowl League",
+@kbench.task(name="BotBowl Bench",
              description="AI models coach fantasy football teams against each other: plan ahead, take the right risks, "
                          "survive the dice. The score is a chess-style rating (1000 is average, higher is better). "
                          "Watch every game at botbowlbench.com/kaggle")
-def bot_bowl_league(llm) -> tuple[float, float]:
+def botbowl_bench(llm) -> tuple[float, float]:
     stored = kaggle_pool.load(TURNS_PER_HALF, more=kaggle_pool.fetch())
     fixtures = kaggle_pool.fixtures(llm.model, stored, kbench.llms)
     print(f"{len(stored)} stored games; {len(fixtures)} to play: {fixtures}")
@@ -94,7 +94,7 @@ def bot_bowl_league(llm) -> tuple[float, float]:
 # The log shows each game as it finishes, and then the full ratings table.
 
 # %%
-run = bot_bowl_league.run(kbench.llm)
+run = botbowl_bench.run(kbench.llm)
 
 # %%
 # The run's own files are in the working directory; the engine checkout isn't an output worth keeping.
