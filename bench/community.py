@@ -1,11 +1,12 @@
 """
-Community entries: anyone can enter a model with their own strategy notes, run on their own Kaggle quota, and have
-the result checked and listed here, apart from every other rating.
+Community entries: anyone can enter a Kaggle model with their own strategy notes, a model of their own (a fine-tune) or
+a bot they wrote, run it on their own Kaggle quota, and have the result checked and listed here, apart from every other
+rating. The kinds (:func:`kind`): "prompt", "own-model", "bot", and "bot+model" for a bot that asks a Kaggle model.
 
 How an entry works (kaggle_task/community_entry.py is the notebook):
 
-1. **Register** on the site: an entry name, the Kaggle account that will run it, the Kaggle model and the strategy
-   notes. The site gives back the notebook with those filled in, a secret token and the commit of this code to run.
+1. **Register** on the site: an entry name, the Kaggle account that will run it, and the model, notes or bot. The site
+   gives back the notebook with those filled in, a secret token and the commit of this code to run.
 2. **Run** it on Kaggle as a benchmark task, with that model (other models stop before playing). At the start of the
    run the notebook asks
    the site for a salt. Every request is logged, and the salt goes into the dice seed of every game, so nobody can
@@ -20,11 +21,15 @@ How an entry works (kaggle_task/community_entry.py is the notebook):
 What this proves: the games were played by Kaggle's servers running our unchanged code and the registered notes, the
 dice weren't known in advance, the scores weren't edited, and the run was the entry's first. What it can't prove:
 that Kaggle served the model it names (we trust Kaggle's Model Proxy, as the league does), or that nobody practised
-the strategy beforehand on other dice, which is allowed.
+the entry beforehand on other dice, which is allowed. A model of the entrant's own is pinned to one commit of a public
+repository, which the unchanged notebook downloads. A bot runs in that notebook in a process that can't reach the
+engine, the dice, the results or the network (bench/bot_sandbox.py). This site stores bots as text and never runs them.
 
 Entries and their games never reach the site's own ratings or the Kaggle league: games are stored with the Kaggle
 replays (bench/kaggle_store.py) under ``community``, without a league ``pool`` row.
 """
+import ast
+import hashlib
 import json
 import os
 import re
@@ -37,7 +42,8 @@ import traceback
 import zipfile
 from typing import Callable, Dict, List, Optional
 
-from bench import db, kaggle_pool, kaggle_store, ratings, version
+from bench import db, kaggle_pool, kaggle_store, own_model, ratings, version
+from bench.bot_sandbox import BOT_MAX_CHARS
 from bench.driver import STRATEGY_MAX_CHARS
 
 TEMPLATE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "kaggle_task",
@@ -58,13 +64,14 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS community_entries (
     id TEXT PRIMARY KEY,             -- the entry name, a slug
     kaggle_user TEXT NOT NULL,
-    strategy TEXT NOT NULL,
+    strategy TEXT NOT NULL,          -- a model's notes; empty for a bot
+    bot TEXT NOT NULL DEFAULT '',    -- a bot's code
     ref TEXT NOT NULL,               -- commit of this code the notebook must run
     token TEXT NOT NULL,             -- secret: asks for salts and submits
     status TEXT NOT NULL,            -- registered | checking | verified | rejected | hidden
     notebook TEXT,                   -- owner/slug of the published task's notebook on Kaggle
     version INTEGER,                 -- the notebook version that counted
-    model TEXT NOT NULL,             -- the Kaggle model it is for, e.g. google/gemini-3.8-flash
+    model TEXT NOT NULL,             -- a Kaggle model (google/gemini-3.8-flash), hf:owner/name@commit, or empty
     checks TEXT,                     -- JSON list of {check, ok, detail}
     reason TEXT,                     -- why it was rejected, in plain words
     games TEXT,                      -- JSON list of the verified games' ids
@@ -120,7 +127,7 @@ def render(entry: dict, template: Optional[str] = None) -> str:
         with open(TEMPLATE, encoding="utf-8") as f:
             template = f.read()
     values = {"ENTRY": entry["id"], "MODEL": entry["model"], "TOKEN": entry["token"], "STRATEGY": entry["strategy"],
-              "REF": entry["ref"]}
+              "BOT": entry["bot"], "REF": entry["ref"]}
     for name, value in values.items():
         template, n = re.subn(rf"^{name} = .*$", lambda _m: f"{name} = {_literal(value)}", template, count=1,
                               flags=re.M)
@@ -141,6 +148,12 @@ def notebook_code_cells(ipynb: dict) -> List[str]:
 
 
 # ---- registration ----------------------------------------------------------------------------------
+def kind(entry: dict) -> str:
+    if entry["bot"]:
+        return "bot+model" if entry["model"] else "bot"
+    return "own-model" if entry["model"].startswith("hf:") else "prompt"
+
+
 def public(entry: dict, with_strategy: Optional[bool] = None) -> dict:
     """What anyone may see of an entry: never its token. The notes show once the entry is verified (they are in
     the public notebook by then)."""
@@ -150,7 +163,10 @@ def public(entry: dict, with_strategy: Optional[bool] = None) -> dict:
                                      "created_at", "submitted_at", "checked_at", "ref")}
     out["checks"] = json.loads(entry["checks"]) if entry.get("checks") else []
     out["games"] = json.loads(entry["games"]) if entry.get("games") else []
+    out["kind"] = kind(entry)
+    out["model_link"] = own_model.link(entry["model"])
     out["strategy"] = entry["strategy"] if with_strategy else None
+    out["bot"] = entry["bot"] if with_strategy else None
     out["salts"] = db.row("SELECT COUNT(*) AS n FROM community_salts WHERE entry_id=?", (entry["id"],))["n"]
     return out
 
@@ -159,8 +175,11 @@ def get(entry_id: str) -> Optional[dict]:
     return db.row("SELECT * FROM community_entries WHERE id=?", (entry_id,))
 
 
-def register(name: str, kaggle_user: str, model: str, strategy: str) -> dict:
-    """A new entry. Returns the full row, token included: shown to the entrant once."""
+def register(name: str, kaggle_user: str, model: str, strategy: str, bot: str = "", weights: str = "",
+             look_up=own_model.look_up) -> dict:
+    """A new entry: a Kaggle ``model`` with ``strategy`` notes, the entrant's own ``weights`` (a Hugging Face
+    repository, with or without notes), or a ``bot`` (with or without a Kaggle model to ask). Returns the full row,
+    token included: shown to the entrant once."""
     name = (name or "").strip().lower()
     model = (model or "").strip()
     kaggle_user = (kaggle_user or "").strip()
@@ -170,10 +189,17 @@ def register(name: str, kaggle_user: str, model: str, strategy: str) -> dict:
                          "with a letter or digit.")
     if not KAGGLE_USER_RE.match(kaggle_user):
         raise EntryError("That isn't a Kaggle username (letters, digits, dashes and underscores).")
-    if not MODEL_RE.match(model):
+    bot, weights = (bot or "").replace("\r\n", "\n").strip(), (weights or "").strip()
+    if bot and (weights or strategy):
+        raise EntryError("A bot takes a Kaggle model to ask, or none: no strategy notes and no model of your own.")
+    if weights and model:
+        raise EntryError("Give either a Kaggle model or a model of your own, not both.")
+    if not (weights or bot and not model) and not MODEL_RE.match(model):
         raise EntryError("Give the model as Kaggle names it, like google/gemini-3.8-flash (see `kaggle benchmarks "
                          "tasks models`).")
-    if not strategy:
+    if bot:
+        _check_bot(bot)
+    elif not strategy and not weights:
         raise EntryError("Write some strategy notes: they are what the entry is about.")
     if len(strategy) > STRATEGY_MAX_CHARS:
         raise EntryError(f"The strategy notes are {len(strategy)} characters long; the limit is {STRATEGY_MAX_CHARS}.")
@@ -187,16 +213,37 @@ def register(name: str, kaggle_user: str, model: str, strategy: str) -> dict:
         raise EntryError("Too many entries were registered today; please try again tomorrow.")
     if recent >= REGISTRATIONS_PER_DAY:
         raise EntryError(f"That Kaggle account has registered {recent} entries in the last day; try again tomorrow.")
-    entry = {"id": name, "kaggle_user": kaggle_user, "model": model, "strategy": strategy, "ref": full_git_sha(),
-             "token": secrets.token_hex(16), "status": "registered", "created_at": time.time()}
+    if get(name):
+        raise EntryError("That entry name is taken.")
+    if weights:
+        try:
+            model = look_up(weights)
+        except ValueError as e:
+            raise EntryError(str(e))
+    entry = {"id": name, "kaggle_user": kaggle_user, "model": model, "strategy": strategy, "bot": bot,
+             "ref": full_git_sha(), "token": secrets.token_hex(16), "status": "registered", "created_at": time.time()}
     try:
-        db.execute("INSERT INTO community_entries(id, kaggle_user, model, strategy, ref, token, status, created_at) "
-                   "VALUES(:id, :kaggle_user, :model, :strategy, :ref, :token, :status, :created_at)", entry)
+        db.execute("INSERT INTO community_entries(id, kaggle_user, model, strategy, bot, ref, token, status, "
+                   "created_at) VALUES(:id, :kaggle_user, :model, :strategy, :bot, :ref, :token, :status, "
+                   ":created_at)", entry)
     except Exception as e:
         if "UNIQUE" in str(e) or "PRIMARY KEY" in str(e):
             raise EntryError("That entry name is taken.")
         raise
     return get(name)
+
+
+def _check_bot(code: str):
+    """Reads a bot's code, without running it."""
+    if len(code) > BOT_MAX_CHARS:
+        raise EntryError(f"The bot is {len(code)} characters long; the limit is {BOT_MAX_CHARS}.")
+    try:
+        tree = ast.parse(code)
+    except (SyntaxError, ValueError, RecursionError, MemoryError) as e:
+        where = f" on line {e.lineno}" if getattr(e, "lineno", None) else ""
+        raise EntryError(f"The bot isn't valid Python{where}: {getattr(e, 'msg', None) or type(e).__name__}.")
+    if not any(isinstance(n, ast.FunctionDef) and n.name == "act" for n in tree.body):
+        raise EntryError("The bot needs a function act(view) that returns a tool call. Start from the example bot.")
 
 
 def _authorised(entry_id: str, token: str) -> dict:
@@ -328,7 +375,7 @@ def _run_record(files: List[str]) -> Optional[dict]:
     return None
 
 
-def _check_game(checks: Checks, r: dict, entry: dict, salt: str, league: set, model_key: str) -> Optional[str]:
+def _check_game(checks: Checks, r: dict, entry: dict, salt: str, league: set) -> Optional[str]:
     """Checks one game of the counted run. Returns its opponent's pool name if every check passed."""
     from bench import replay_check
 
@@ -337,7 +384,7 @@ def _check_game(checks: Checks, r: dict, entry: dict, salt: str, league: set, mo
     c = m.get("community") or {}
     side = c.get("side")
     label = f"Game {gid}"
-    ekey = kaggle_pool.entry_key(model_key, entry["id"])
+    ekey = kaggle_pool.entry_key(entry["model"], entry["id"])
     if not checks.add(f"{label}: played for this entry", c.get("entry") == entry["id"] and c.get("key") == ekey
                       and side in ("home", "away") and m.get("scored_side") == side,
                       f"entry {c.get('entry')!r} as {c.get('key')!r} on the {side} side"):
@@ -358,7 +405,12 @@ def _check_game(checks: Checks, r: dict, entry: dict, salt: str, league: set, mo
                      and str(settings.get("game_mode")) == "5" and settings.get("team") == "human",
                      f"{m.get('turns_per_half')} turns a half, chat {settings.get('max_messages_per_turn')}")
     seat = ((m.get("meta") or {}).get("models") or {}).get(side) or {}
-    ok &= checks.add(f"{label}: registered strategy notes", (seat.get("strategy") or "") == entry["strategy"])
+    ok &= checks.add(f"{label}: registered {'bot' if entry['bot'] else 'strategy notes'}",
+                     (seat.get("strategy") or "") == entry["strategy"] and seat.get("code_sha") == (
+                         hashlib.sha256(entry["bot"].encode()).hexdigest() if entry["bot"] else None)
+                     and seat.get("confined", True) is True)
+    if entry["model"].startswith("hf:"):
+        ok &= checks.add(f"{label}: registered model", seat.get("model") == entry["model"], str(seat.get("model")))
     ok &= checks.add(f"{label}: finished and scorable", bool(m.get("admissible")),
                      ", ".join((m.get("meta") or {}).get("inadmissible_reasons") or []))
     try:
@@ -434,10 +486,11 @@ def verify(entry_id: str, source=None, league: Optional[set] = None) -> dict:
         checks.add("Kaggle recorded a completed run of the entry task",
                    state == "BENCHMARK_TASK_RUN_STATE_COMPLETED" and task == "bot-bowl-community-entry",
                    f"{task}: {state}")
-        model_key = kaggle_pool.key(entry["model"])
-        checks.add("Kaggle ran the registered model", kaggle_pool.key(str(model or "")) == model_key,
-                   f"Kaggle says {model}, registered {entry['model']}")
-        opponents = [_check_game(checks, r, entry, first, league, model_key) for r in games]
+        if kind(entry) in ("prompt", "bot+model"):
+            checks.add("Kaggle ran the registered model",
+                       kaggle_pool.key(str(model or "")) == kaggle_pool.key(entry["model"]),
+                       f"Kaggle says {model}, registered {entry['model']}")
+        opponents = [_check_game(checks, r, entry, first, league) for r in games]
         played = sorted((o, (r["match"].get("community") or {}).get("side")) for o, r in zip(opponents, games) if o)
         distinct = {o for o, _ in played}
         checks.add(f"{GAMES} games: {kaggle_pool.OPPONENTS} league opponents, each home and away",
@@ -503,11 +556,13 @@ def table() -> List[dict]:
         f, g = fitted.get(ekey), games.get(ekey)
         if f is None or g is None:
             continue
-        base = fitted.get(kaggle_pool.key(e["model"]))
+        # a fine-tune or a bot isn't compared with a league model that happens to share its name
+        base = fitted.get(kaggle_pool.key(e["model"])) if kind(e) in ("prompt", "bot+model") else None
         cost = sum(r[f"{s}_cost"] for r in rows for s in ("home", "away")
                    if ekey in (r["home_model"], r["away_model"]))
-        out.append({"id": e["id"], "kaggle_user": e["kaggle_user"], "model": e["model"],
-                    "model_key": kaggle_pool.key(e["model"]),
+        out.append({"id": e["id"], "kaggle_user": e["kaggle_user"], "model": e["model"], "kind": kind(e),
+                    "model_key": ekey.split("+")[0] if e["model"] else None,
+                    "model_link": own_model.link(e["model"]),
                     "elo": f["elo"], "lo": f["lo"], "hi": f["hi"],
                     "base_elo": base["elo"] if base else None,
                     "gain": round(f["elo"] - base["elo"], 1) if base else None,

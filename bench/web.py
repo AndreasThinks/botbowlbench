@@ -769,7 +769,13 @@ def create_app(start_scheduler: bool = True) -> Flask:
     # ---- Community entries (bench/community.py): self-run on Kaggle, verified from Kaggle, rated apart -------------
     @app.route("/community")
     def community_page():
-        return render_template("community.html", page="community", **community.configured())
+        return render_template("community.html", page="community", bot_max=community.BOT_MAX_CHARS,
+                               **community.configured())
+
+    @app.route("/community/example-bot.py")
+    def community_example_bot():
+        with open(os.path.join(os.path.dirname(community.TEMPLATE), "example_bot.py"), encoding="utf-8") as f:
+            return Response(f.read(), mimetype="text/plain")
 
     @app.route("/community/<entry_id>")
     def community_entry_page(entry_id):
@@ -799,7 +805,8 @@ def create_app(start_scheduler: bool = True) -> Flask:
             return jsonify({"error": "Community entries aren't open yet."}), 403
         b = body()
         try:
-            entry = community.register(b.get("name"), b.get("kaggle_user"), b.get("model"), b.get("strategy"))
+            entry = community.register(b.get("name"), b.get("kaggle_user"), b.get("model"), b.get("strategy"),
+                                       bot=b.get("bot"), weights=b.get("weights"))
         except community.EntryError as e:
             return entry_error(e)
         return jsonify({**community.public(entry, with_strategy=True), "token": entry["token"],

@@ -14,6 +14,7 @@ the current pool.
 Kaggle's games never mix with the site's: they are shorter and Kaggle serves the models.
 """
 import glob
+import hashlib
 import json
 import os
 import re
@@ -107,15 +108,20 @@ def fixtures(model: str, results: List[dict], available=None) -> List[Tuple[str,
 
 
 def entry_key(model: str, entry: str) -> str:
-    """A community entry's name in the pool: the model's, then the entry's, e.g. gemini-3.8-flash+zone-defence."""
-    return f"{key(model)}+{entry}"
+    """A community entry's name in the pool: the model's, then the entry's, e.g. gemini-3.8-flash+zone-defence. An
+    entrant's own model goes by its name on Hugging Face (hf:owner/name@commit), a bot without a model as "bot"."""
+    return f"{key(model.split('@')[0] if model.startswith('hf:') else model) or 'bot'}+{entry}"
 
 
 def seed(a: str, b: str, salt: str = "") -> int:
     """The dice seed of a pairing: the same at home and away, different from pairing to pairing. A community entry's
-    games add the salt the site handed its run, so nobody knows them before the run starts."""
+    games add the salt the site handed its run, so nobody knows them before the run starts. Those seeds are 128 bits
+    wide: a bot that plays has time to try every short seed against the rolls it has seen, and would then know the
+    coming ones."""
     names = " ".join(sorted((key(a), key(b))))
-    return zlib.crc32((f"{names} {salt}" if salt else names).encode()) % 1_000_000
+    if salt:
+        return int.from_bytes(hashlib.sha256(f"{names} {salt}".encode()).digest()[:16], "big")
+    return zlib.crc32(names.encode()) % 1_000_000
 
 
 def rating(model: str, results: List[dict]) -> Tuple[float, float]:

@@ -118,6 +118,13 @@ class BenchGame(Game):
             self.home_agent.session.on_touchdown(outcome.team)
 
 
+def rng_seed(seed: int):
+    """A match seed as numpy takes it: as it is up to 32 bits, a wider one (community entries) as its 32-bit words."""
+    if 0 <= seed < 2 ** 32:
+        return seed
+    return [(seed >> shift) & 0xFFFFFFFF for shift in range(0, max(seed.bit_length(), 1), 32)]
+
+
 def action_record(game, action) -> Optional[list]:
     """One action handed to the engine, in a form that survives a reload of the teams (player ids are new uuids
     every time a roster is loaded): [action type, x, y, player] with the player as "H3"/"A3" (team, shirt number).
@@ -314,7 +321,7 @@ class GameSession:
         self.away = Seat(self, "away", away_name)
         self.game = BenchGame(match_id, home_team, away_team, self.home, self.away, config, record=False)
         if seed is not None:
-            self.game.set_seed(seed)
+            self.game.set_seed(rng_seed(seed))
         self.thread: Optional[threading.Thread] = None
 
     def seat(self, side: str) -> Seat:

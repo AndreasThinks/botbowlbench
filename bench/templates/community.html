@@ -2,21 +2,21 @@
 {% block title %}Community entries · BotBowl Bench{% endblock %}
 {% block content %}
 <h1>Community entries</h1>
-<p class="secondary">Pick a model, write it your own strategy notes, and see how much better a coach you are than none.
+<p class="secondary">Enter a Kaggle model with your own strategy notes, a model you fine-tuned, or a bot you wrote.
   Entries run on <b>your own Kaggle account and free quota</b>, and this site checks every run straight from Kaggle
   before it is listed. Entries are rated against the <a href="/kaggle">Kaggle league</a> but never change it.</p>
 <div class="kg-facts">
-  <div><h3>How it runs</h3><p>Your model gets your notes on top of the usual instructions and plays 10 short games: five league models spread across the ratings, home and away. Chat between coaches is off. It costs about $7 of Kaggle quota with a Gemini 3.8 Flash-priced model.</p></div>
-  <div><h3>What we check</h3><p>We read your published notebook and its output from Kaggle ourselves. The code must be the notebook we gave you, unchanged. Every game must use dice nobody could know before your run, and replaying every move through the game engine must give the same score.</p></div>
+  <div><h3>How it runs</h3><p>Every entry plays 10 short games: five league models spread across the ratings, home and away. Chat between coaches is off. Your quota pays for both sides: your model, if Kaggle serves it, and the opponents.</p></div>
+  <div><h3>What we check</h3><p>We read your published notebook and its output from Kaggle ourselves. The code must be the notebook we gave you, unchanged. Every game must use dice nobody could know before your run, and replaying every move through the game engine must give the same score. A bot runs walled off from the engine, the dice and the internet.</p></div>
   <div><h3>One run counts</h3><p>At the start of a run, the notebook gets a dice salt from this site. Only games played with your entry's first salt count, so a second run or a test run shows up. If your first run fails, register a new entry.</p></div>
-  <div><h3>What we can't check</h3><p>We trust Kaggle to serve the model it names, as the league does. Practising your notes on other dice before entering is fine. Entries are self-run, so they're kept in their own table.</p></div>
+  <div><h3>What we can't check</h3><p>We trust Kaggle to serve the model it names, as the league does. Practising on other dice before entering is fine. Entries are self-run, so they're kept in their own table.</p></div>
 </div>
 
 <div class="card section">
   <h2>Verified entries</h2>
   <div class="table-wrap"><table id="entries">
-    <thead><tr><th class="num">#</th><th>Entry</th><th>Model</th><th class="num">Rating</th><th class="num">95% range</th><th class="num" title="The entry's rating minus the same model's own rating in the Kaggle league">Gain over the plain model</th><th class="num">W–D–L</th><th>Coach</th></tr></thead>
-    <tbody><tr><td colspan="8" class="empty">Loading…</td></tr></tbody>
+    <thead><tr><th class="num">#</th><th>Entry</th><th>Kind</th><th>Model</th><th class="num">Rating</th><th class="num">95% range</th><th class="num" title="The entry's rating minus the same model's own rating in the Kaggle league">Gain over the plain model</th><th class="num">W–D–L</th><th>Coach</th></tr></thead>
+    <tbody><tr><td colspan="9" class="empty">Loading…</td></tr></tbody>
   </table></div>
   <p class="muted small" id="others-note" hidden></p>
 </div>
@@ -31,12 +31,24 @@
       <input name="name" required pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" maxlength="40" placeholder="zone-defence"></label>
     <label>Kaggle username <span class="muted">The account that will run and publish the entry.</span>
       <input name="kaggle_user" required maxlength="50" placeholder="your-kaggle-name"></label>
-    <label>Model <span class="muted">As Kaggle names it: run <code>kaggle benchmarks tasks models</code> to see them. A model in the Kaggle league shows your gain over it.</span>
-      <input name="model" required maxlength="120" placeholder="google/gemini-3.8-flash" list="league-models"></label>
+    <fieldset class="cm-kinds">
+      <legend>What are you entering?</legend>
+      <label><input type="radio" name="kind" value="prompt" checked> <span><b>Strategy notes</b> for a model Kaggle serves</span></label>
+      <label><input type="radio" name="kind" value="own-model"> <span><b>Your own model</b>, such as a fine-tune</span></label>
+      <label><input type="radio" name="kind" value="bot"> <span><b>Your own bot</b>: Python code that picks the moves</span></label>
+    </fieldset>
+    <label data-for="own-model">Your model on Hugging Face <span class="muted">A public repository with merged .safetensors weights, up to 24 GB. We pin its current commit. It runs on Kaggle's free GPUs, so smaller models answer faster.</span>
+      <input name="weights" maxlength="220" placeholder="your-name/my-bowl-model"></label>
+    <label data-for="bot">Bot code <span class="muted" id="bot-count"></span>
+      <span class="muted">One file with a function <code>act(view)</code> that returns a tool call. Start from the <a href="/community/example-bot.py" target="_blank">example bot</a>, which shows how to try it at home. It can use Python's standard library and numpy.</span>
+      <textarea name="bot" rows="14" class="cm-codebox" spellcheck="false" placeholder="def act(view): ..."></textarea></label>
+    <label data-for="prompt bot">Kaggle model <span class="muted" data-for="bot">Optional: only if your bot calls <code>ask(prompt)</code>.</span>
+      <span class="muted">As Kaggle names it: run <code>kaggle benchmarks tasks models</code> to see them. A model in the Kaggle league shows your gain over it.</span>
+      <input name="model" maxlength="120" placeholder="google/gemini-3.8-flash" list="league-models"></label>
     <datalist id="league-models"></datalist>
-    <label>Strategy notes <span class="muted" id="count"></span>
-      <textarea name="strategy" required rows="9" placeholder="Advice for your model: how to set up, when to blitz, how to protect the ball carrier..."></textarea></label>
-    <p class="muted small">Your notes become public with your entry, in your published notebook and here. No links. Everything else in the instructions stays the same for every entry.</p>
+    <label data-for="prompt own-model">Strategy notes <span class="muted" data-for="own-model">Optional.</span> <span class="muted" id="count"></span>
+      <textarea name="strategy" rows="9" placeholder="Advice for your model: how to set up, when to blitz, how to protect the ball carrier..."></textarea></label>
+    <p class="muted small">Your notes, model or code become public with your entry, in your published notebook and here. Notes can't hold links.</p>
     <p class="cm-error" id="register-error" hidden></p>
     <button class="btn primary" type="submit">Register and get my notebook</button>
   </form>
@@ -46,6 +58,7 @@
 {% block scripts %}
 <script>
 const { h, api, fmt } = BB;
+const KIND = { prompt: "Strategy notes", "own-model": "Own model", bot: "Bot", "bot+model": "Bot + model" };
 const OPEN = {{ open|tojson }};
 const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
   .then((r) => r.json().catch(() => ({})).then((j) => (r.ok ? j : Promise.reject(new Error(j.error || `HTTP ${r.status}`)))));
@@ -60,14 +73,15 @@ api("/api/kaggle/games").then(({ games }) => {
 api("/api/community").then((c) => {
   const tb = document.querySelector("#entries tbody");
   tb.innerHTML = "";
-  if (!c.entries.length) tb.append(h("tr", {}, h("td", { colspan: 8, class: "empty" }, "No verified entries yet.")));
+  if (!c.entries.length) tb.append(h("tr", {}, h("td", { colspan: 9, class: "empty" }, "No verified entries yet.")));
   c.entries.forEach((e, i) => tb.append(h("tr", {},
     h("td", { class: "num muted" }, i + 1),
     h("td", {}, h("a", { href: `/community/${encodeURIComponent(e.id)}` }, h("b", {}, e.id))),
-    h("td", {}, e.model_key),
+    h("td", {}, KIND[e.kind]),
+    h("td", { class: e.model_key ? "" : "muted" }, !e.model_key ? "–" : e.model_link ? h("a", { href: e.model_link }, e.model_key) : e.model_key),
     h("td", { class: "num", style: { fontWeight: 700 } }, fmt.num(e.elo)),
     h("td", { class: "num muted" }, `${fmt.num(e.lo)} – ${fmt.num(e.hi)}`),
-    h("td", { class: "num" }, e.gain == null ? h("span", { class: "muted", title: "This model isn't in the Kaggle league" }, "–") : signed(e.gain)),
+    h("td", { class: "num" }, e.gain == null ? h("span", { class: "muted", title: "There is no plain model in the Kaggle league to compare it with" }, "–") : signed(e.gain)),
     h("td", { class: "num" }, `${e.wins}–${e.draws}–${e.losses}`),
     h("td", { class: "muted" }, e.kaggle_user))));
   const others = c.others || [];
@@ -85,10 +99,22 @@ if (OPEN) {
   const MAX = 2000;
   const counter = () => { count.textContent = `${ta.value.length} / ${MAX} characters`; count.style.color = ta.value.length > MAX ? "var(--critical)" : ""; };
   ta.addEventListener("input", counter); counter();
+  const BOT_MAX = {{ bot_max|tojson }}, botCount = document.getElementById("bot-count");
+  form.bot.addEventListener("input", () => { botCount.textContent = `${form.bot.value.length} / ${BOT_MAX} characters`; });
+  const showKind = () => {
+    const kind = form.kind.value;
+    form.querySelectorAll("[data-for]").forEach((el) => { el.hidden = !el.dataset.for.split(" ").includes(kind); });
+    form.weights.required = kind === "own-model";
+    form.bot.required = kind === "bot";
+    form.model.required = form.strategy.required = kind === "prompt";
+  };
+  form.querySelectorAll("[name=kind]").forEach((el) => el.addEventListener("change", showKind)); showKind();
+  // only what belongs to the chosen kind is sent
+  const field = (name) => (form[name].closest("[data-for]").hidden ? "" : form[name].value);
   form.addEventListener("submit", (ev) => {
     ev.preventDefault();
     err.hidden = true;
-    post("/api/community/entries", { name: form.name.value, kaggle_user: form.kaggle_user.value, model: form.model.value, strategy: ta.value })
+    post("/api/community/entries", { name: form.name.value, kaggle_user: form.kaggle_user.value, model: field("model"), strategy: field("strategy"), weights: field("weights"), bot: field("bot") })
       .then((e) => {
         try { localStorage.setItem(`bb-entry-${e.id}`, e.token); } catch (x) {}
         download(e.id, e.notebook);

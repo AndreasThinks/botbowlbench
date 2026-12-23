@@ -240,3 +240,191 @@ def test_an_entry_model_sees_its_notes_and_no_chat_tool(tmp_path, monkeypatch):
                      seats={"opp1": seats()["opp1"]}, entry={"id": "zone", "strategy": "Cage the ball.", "salt": "s"})
     assert r["home_model"] == "model+zone" and r["seed"] == pool.seed("model+zone", "opp1", "s")
     assert systems and all("Cage the ball." in s and '"send_message"' not in s for s in systems)
+
+
+# ---- bots and entrants' own models ---------------------------------------------------------------------------
+EXAMPLE_BOT = open(os.path.join(os.path.dirname(__file__), "..", "..", "kaggle_task", "example_bot.py")).read()
+as_root = pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() != 0 or os.uname().machine != "x86_64",
+                             reason="confining a bot takes root on x86_64, as on Kaggle")
+
+
+@pytest.fixture
+def bots(monkeypatch):
+    """Bots run confined where the tests run as root, and plainly elsewhere."""
+    from bench import bot_sandbox
+    real = bot_sandbox.BotProcess
+    monkeypatch.setattr(bot_sandbox, "BotProcess",
+                        lambda code, confined=True: real(code, confined and as_root.args[0] is False))
+    return bot_sandbox
+
+
+@as_root
+@pytest.mark.parametrize("attack", [
+    "socket.create_connection(('127.0.0.1', 80))",
+    "socket.socket(socket.AF_INET6)",
+    "open('/proc/%d/environ' % os.getppid(), 'rb').read()",
+    "open('/proc/%d/mem' % os.getppid(), 'rb')",
+    "os.kill(os.getppid(), 0)",
+    "os.listdir(DATA)",
+    "open(DATA + '/x', 'w')",
+    "os.setuid(0)",
+])
+def test_a_bot_cannot_reach_the_harness(attack, tmp_path, monkeypatch):
+    from bench.bot_sandbox import BotProcess
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("MODEL_PROXY_API_KEY", "secret")
+    os.chmod(tmp_path, 0o755)
+    bot = BotProcess(f"import os, socket\nDATA = {str(tmp_path)!r}\ndef act(view):\n"
+                     f"    if view['try']: {attack}\n    return dict(os.environ)")
+    assert "PermissionError" in bot.exchange({"try": True}, 10)["failed"]
+    assert "secret" not in json.dumps(bot.exchange({"try": False}, 10)["call"])
+    bot.close()
+
+
+@as_root
+def test_nothing_a_bot_started_outlives_it(tmp_path, monkeypatch):
+    from bench.bot_sandbox import BotProcess
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    bot = BotProcess("import os, time\ndef act(view):\n    pid = os.fork()\n    if not pid:\n        os.setsid()\n"
+                     "        time.sleep(60)\n    return pid")
+    pid = bot.exchange({}, 10)["call"]
+    bot.close()
+    for _ in range(50):
+        try:
+            state = open(f"/proc/{pid}/stat").read().split(")")[1].split()[0]
+        except FileNotFoundError:
+            return
+        if state == "Z":
+            return
+        import time
+        time.sleep(0.05)
+    raise AssertionError("still running")
+
+
+@pytest.mark.parametrize("code, says", [("def act(view):", "doesn't load"), ("x = 1", "no function act"),
+                                        ("raise KeyError('no')\ndef act(v): pass", "KeyError")])
+def test_a_broken_bot_stops_the_run_before_a_salt(code, says, bots, tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    with pytest.raises(kaggle.KaggleRunError, match=says):
+        kaggle.entry_seat("", code, "google/gemini-3.8-flash")
+
+
+def test_a_crashing_or_hanging_bot_loses_turns_not_the_game(bots, tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    code = ("import os\nn = 0\ndef act(view):\n    global n\n    n += 1\n    if n == 3: os._exit(1)\n"
+            "    if n == 4:\n        while True: pass\n    if n % 2: raise ValueError('oops')\n    return 'nonsense'")
+    r, = kaggle.play("", [("opp1", "home")], log=lambda *_: None, seats=seats(), turns_per_half=1, turn_time_limit=3,
+                     last_chance_seconds=1, entry={"id": "bad-bot", "salt": "s", "seat": {
+                         "provider": "bot", "code": code, "model": "bot"}})
+    assert r["home_model"] == "bot+bad-bot"
+
+
+def test_a_bot_asks_its_model_through_the_harness(bots, bench_env):
+    from bench.bot_sandbox import BotLLM
+    from bench.llm import LLMResponse
+    import anyio
+
+    class Model:
+        async def chat(self, messages, tools, deadline=None, hurry=False):
+            assert messages == [{"role": "user", "content": "which player?"}] and tools == []
+            return LLMResponse(content="H3", raw_message={"content": "H3"}, prompt_tokens=5, cost=0.25)
+
+        async def aclose(self):
+            pass
+
+    from bench.session import GameSession
+    session = GameSession("ask", "a", "b", seed=1)
+
+    class Seat:
+        side, team, notes, decision = "home", session.game.state.home_team, "", object()
+        is_pending = staticmethod(lambda: True)
+    Seat.session = session
+    bots.view = lambda *_: {}
+    llm = BotLLM(Seat, "def act(view):\n    return {'tool': 'get_player', 'arguments': {'player_id': "
+                       "ask('which player?')}}", model=Model())
+
+    async def go():
+        try:
+            return await llm.chat([{}, {"content": "situation"}], [{"function": {"name": "move"}}])
+        finally:
+            await llm.aclose()
+    r = anyio.run(go)
+    assert r.tool_calls[0].arguments == {"player_id": "H3"} and r.cost == 0.25 and r.prompt_tokens == 5
+
+
+def test_a_bot_entry_is_verified_and_shown_as_a_bot(site, bots, tmp_path, monkeypatch):
+    from bench import community
+    c = site
+    entry = register(c, "my-bot", model="", strategy="", bot=EXAMPLE_BOT)
+    assert entry["kind"] == "bot"
+    data_dir = os.environ["DATA_DIR"]
+    salt = c.post("/api/community/entries/my-bot/salt", json={"token": entry["token"]}).json["salt"]
+    text = c.post("/api/community/entries/my-bot/notebook", json={"token": entry["token"]}).data.decode()
+    scope = {}
+    exec(community.code_cells(text)[0], scope)      # the constants cell gives back the very same code
+    assert scope["BOT"] == EXAMPLE_BOT.strip() and scope["MODEL"] == ""
+    out = tmp_path / "bot-run"
+    os.environ["DATA_DIR"] = str(out / "botbowl-data")
+    seat = kaggle.entry_seat("", scope["BOT"], "google/gemini-3.8-flash")
+    kaggle.play("", [(o, s) for o in OPPONENTS for s in ("home", "away")], log=lambda *_: None, seats=seats(),
+                entry={"id": "my-bot", "strategy": "", "salt": salt, "seat": seat})
+    (out / "x.run.json").write_text(json.dumps({
+        "state": "BENCHMARK_TASK_RUN_STATE_COMPLETED", "modelVersion": {"slug": "google/gemini-3.8-flash"},
+        "taskVersion": {"name": "bot-bowl-community-entry"}}))
+    monkeypatch.setenv("DATA_DIR", data_dir)
+    fake = FakeKaggle()
+    fake.add(community.code_cells(text), out)
+    submit(c, entry)
+    result = community.verify("my-bot", source=fake, league=set(OPPONENTS))
+    assert result["status"] == "verified", [x for x in json.loads(result["checks"]) if not x["ok"]]
+    row, = c.get("/api/community").json["entries"]
+    assert row["kind"] == "bot" and row["model_key"] is None and row["gain"] is None
+    page = c.get("/api/community/entries/my-bot").json
+    assert page["bot"] == EXAMPLE_BOT.strip() and page["rating"]["played"] == 10
+    # another bot's games don't pass for this one's
+    from bench import db
+    db.execute("UPDATE community_entries SET bot=?, status='checking' WHERE id='my-bot'", (EXAMPLE_BOT + "#",))
+    result = community.verify("my-bot", source=fake, league=set(OPPONENTS))
+    assert sum("registered bot" in x["check"] for x in json.loads(result["checks"]) if not x["ok"]) == 10
+
+
+def test_registering_bots_and_own_models(site, monkeypatch):
+    from bench import community, own_model
+    c = site
+
+    def tries(**kw):
+        return c.post("/api/community/entries", json={"name": "abc", "kaggle_user": "coach", **kw})
+    for bad in [{"bot": "def act(view"}, {"bot": "x = 1"}, {"bot": EXAMPLE_BOT, "strategy": "notes"},
+                {"bot": "#" * 60_001}, {"weights": "me/m", "model": MODEL}, {}]:
+        assert tries(**bad).status_code == 400, bad
+    assert tries(bot=EXAMPLE_BOT, model=MODEL).json["kind"] == "bot+model"
+
+    class Reply:
+        ok, status_code = True, 200
+
+        def __init__(self, *files, **info):
+            self.info = {"sha": "a" * 40, "siblings": [{"rfilename": f, "size": s} for f, s in files], **info}
+
+        def json(self):
+            return self.info
+    good = [("config.json", 1), ("model.safetensors", 2 ** 32)]
+    pin = "hf:me/bowl-model@" + "a" * 40
+    assert own_model.look_up("https://huggingface.co/me/bowl-model", get=lambda *_, **__: Reply(*good)) == pin
+    for files, info in [(good, {"gated": "auto"}), ([("config.json", 1), ("pytorch_model.bin", 9)], {}),
+                        ([("adapter_config.json", 1), ("adapter_model.safetensors", 9)], {}),
+                        ([("config.json", 1), ("model.safetensors", 2 ** 36)], {})]:
+        with pytest.raises(ValueError):
+            own_model.look_up("me/bowl-model", get=lambda *_, **__: Reply(*files, **info))
+    entry = community.register("tuned", "coach", "", "", weights="me/bowl-model", look_up=lambda _: pin)
+    shown = community.public(entry)
+    assert shown["kind"] == "own-model" and shown["model_link"].endswith("me/bowl-model/tree/" + "a" * 40)
+    assert pool.entry_key(entry["model"], "tuned") == "bowl-model+tuned"
+    monkeypatch.setattr(own_model, "gpus", lambda: 0)
+    with pytest.raises(kaggle.KaggleRunError, match="GPU"):     # the run Kaggle makes on push has none
+        kaggle.entry_seat(pin, "", "google/gemini-3.8-flash")
+
+
+def test_salted_seeds_are_too_wide_to_guess():
+    from bench.session import rng_seed
+    wide = pool.seed("a", "b", "salt")
+    assert wide.bit_length() > 100 and len(rng_seed(wide)) == 4 and rng_seed(7) == 7

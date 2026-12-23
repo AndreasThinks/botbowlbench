@@ -109,7 +109,7 @@ class KaggleLLM:
 
     def __init__(self, model: str, api_key: Optional[str] = None, base_url: Optional[str] = None,
                  max_tokens: int = 16384, hurry_max_tokens: int = 2048, timeout: float = 280.0,
-                 max_retries: int = 4, transport=None):
+                 max_retries: int = 4, transport=None, proxy: bool = True):
         import httpx
         import openai
 
@@ -117,13 +117,14 @@ class KaggleLLM:
         base_url = base_url or os.environ.get("MODEL_PROXY_URL")
         if not api_key or not base_url:
             raise RuntimeError("MODEL_PROXY_API_KEY and MODEL_PROXY_URL are not set (run `kaggle benchmarks auth`)")
-        base_url = re.sub(r"/(openapi|genai)/?$", "", base_url.rstrip("/")) + "/openapi"
+        if proxy:
+            base_url = re.sub(r"/(openapi|genai)/?$", "", base_url.rstrip("/")) + "/openapi"
         self.model = model
         self.max_tokens = max_tokens
         self.hurry_max_tokens = hurry_max_tokens
         self.timeout = timeout
         self.max_retries = max_retries
-        self.low_effort = True      # a hurried call asks for low effort, until the model refuses the option
+        self.low_effort = proxy     # a hurried call asks for low effort, until the model refuses the option
         self.min_throughput = None
         self.reasoning_requested = False    # every model thinks at its own default effort
         self.reasoning_listed = None
@@ -221,6 +222,34 @@ def community_salt(entry: str, token: str, site: str = SITE, tries: int = 5, wai
             time.sleep(wait)
 
 
+def entry_seat(model: str, bot: str, running: str, log=print) -> dict:
+    """The seat of a community entry, from what it registered: a Kaggle model, a model of the entrant's own
+    (hf:owner/name@commit, bench/own_model.py), a bot (its code, bench/bot_sandbox.py), or a bot with a model to ask.
+    ``running`` is the model Kaggle runs the task with. Raises :class:`KaggleRunError` if this notebook can't play the
+    entry, before any salt is asked for."""
+    from bench import kaggle_pool as pool
+    from bench.bot_sandbox import BotError, BotProcess
+
+    seat = {}
+    if bot:
+        try:
+            BotProcess(bot).close()     # it loads, and can be kept apart from the game
+        except BotError as e:
+            raise KaggleRunError(str(e)) from e
+        log("the bot loads and is kept apart from the game")
+    if model.startswith("hf:"):
+        from bench import own_model
+        seat = own_model.start(model, log)
+    elif model:
+        if pool.key(running) != pool.key(model):
+            # e.g. the run Kaggle makes with its default model when the task is pushed: no games, no salt, no cost
+            raise KaggleRunError(f"this entry is for {model}; run the task with that model, not {running}")
+        seat = {"provider": "kaggle", "model": running}
+    if bot:
+        return {"provider": "bot", "code": bot, "asks": seat or None, "model": model or "bot"}
+    return {**seat, "model": model if model.startswith("hf:") else running}
+
+
 def find_model(name: str, available) -> str:
     """The Model Proxy id for ``name`` among the ``available`` ones, e.g. gpt-6.2-sol -> openai/gpt-6.2-sol."""
     def bare(m):
@@ -241,9 +270,9 @@ def play(model: str, fixtures: List[Tuple[str, str]], available=(), log=print, s
     game as a row of its results file. Raises :class:`KaggleRunError` as soon as a game can't be scored, whichever
     side's calls failed. ``seats`` replaces the configuration of the named models (tests).
 
-    ``entry``: a community entry (kaggle_task/community_entry.py), {"id", "strategy", "salt"}. The model then plays
-    as ``<model>+<id>`` with the entry's strategy notes, nobody may chat, and the dice seeds include the salt the
-    site handed this run."""
+    ``entry``: a community entry (kaggle_task/community_entry.py), {"id", "strategy", "salt"}, and "seat" for one that
+    isn't a plain Kaggle model (:func:`entry_seat`). It then plays as ``<model>+<id>``, with its strategy notes if it
+    has any, nobody may chat, and the dice seeds include the salt the site handed this run."""
     from bench import kaggle_pool as pool
     from bench.match import MatchRunner
 
@@ -261,7 +290,7 @@ def play(model: str, fixtures: List[Tuple[str, str]], available=(), log=print, s
             return SCRIPTED_BOT
         return {"name": name, "provider": "kaggle", "model": proxy_id or find_model(name, available)}
 
-    me = seat(pool.key(model), model)
+    me = (entry or {}).get("seat") or seat(pool.key(model), model)
     community = None
     if entry:
         me = {**me, "name": pool.entry_key(model, entry["id"]), "strategy": entry.get("strategy") or ""}
@@ -272,6 +301,8 @@ def play(model: str, fixtures: List[Tuple[str, str]], available=(), log=print, s
         safe_name = re.sub(r"[^A-Za-z0-9.-]+", "-", model)
         # unique, since a game may be played again after a failure; ends in the side (see conversations)
         match_id = f"kaggle-{safe_name}-{match_seed}-{uuid.uuid4().hex[:8]}-{side}"
+        if entry:   # without the seed: the id is printed, and only the harness should know the dice
+            match_id = f"community-{entry['id']}-{uuid.uuid4().hex[:12]}-{side}"
         events, started = [], time.time()
 
         def stop_if_unavailable(kind, payload):

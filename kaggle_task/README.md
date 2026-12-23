@@ -54,13 +54,23 @@ Each game is saved as `botbowl-data/replays/<match_id>.zip` in the run's output,
 ## Community entries
 
 `community_entry.py` is the notebook for community entries (bench/community.py, the site's /community page). Anyone
-registers an entry on the site (name, Kaggle account, Kaggle model, strategy notes of up to 2,000 characters) and gets
-this notebook back with those filled in, a token, and `REF` pinned to the site's commit. They push it as a benchmark task
-on their own account, run it once with that model on their own quota, publish it, and give the site the notebook's
-address.
+registers an entry on the site and gets this notebook back with it filled in, a token, and `REF` pinned to the site's
+commit. They push it as a benchmark task on their own account, run it once on their own quota, publish it, and give the
+site the notebook's address. An entry is one of:
 
-- The entry plays as `<model>+<entry>` against 5 league models spread across the ratings, home and away, with its notes
-  in the system prompt and chat turned off. Its games never reach `results.jsonl` or the league.
+- **Strategy notes** (up to 2,000 characters) for a model Kaggle serves.
+- **Their own model**: a public Hugging Face repository, pinned to a commit, with merged `.safetensors` weights of up to
+  24 GB. The notebook serves it with vLLM on its own GPU (`bench/own_model.py`). A pushed task runs without a GPU, so
+  the entrant runs its notebook once more with one.
+- **Their own bot**: Python with a function `act(view)`, on its own or asking a Kaggle model with `ask(prompt)`.
+  `example_bot.py` is a start, and `python -m bench.bot_sandbox my_bot.py` plays it against the scripted bot at home.
+  The bot runs in a separate, unprivileged process without network (`bench/bot_sandbox.py`). It sees what a model sees,
+  acts through the same tools, and has the same limits. The site stores its text and never runs it.
+
+How they are run and checked:
+
+- The entry plays as `<model>+<entry>` (`bot+<entry>` for a bot without a model) against 5 league models spread across the ratings, home and away, with its notes
+  in the system prompt, if any, and chat turned off. Its games never reach `results.jsonl` or the league.
 - At the start of a run the notebook asks the site for a salt, which goes into every game's dice seed. Every request is
   counted, and only the first salt's games can be verified.
 - The site verifies from Kaggle's own copies (`kaggle kernels pull/output <owner>/<notebook>/<version>`), never from an

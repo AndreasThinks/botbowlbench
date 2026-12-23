@@ -1,4 +1,5 @@
 """Runs one complete match between two configured models and returns the result + stats."""
+import hashlib
 import random
 import threading
 import time
@@ -30,6 +31,16 @@ def make_llm(model_cfg: dict, seat, api_key: Optional[str]):
         from bench.kaggle import KaggleLLM
         return KaggleLLM(model_cfg["model"], max_tokens=int(model_cfg.get("max_tokens") or 16384),
                          hurry_max_tokens=int(model_cfg.get("last_chance_max_tokens") or 2048))
+    if provider == "weights":   # an entrant's own model, served inside its Kaggle notebook (bench/own_model.py)
+        from bench.kaggle import KaggleLLM
+        return KaggleLLM(model_cfg["served_as"], api_key="local", base_url=model_cfg["base_url"], proxy=False,
+                         max_tokens=int(model_cfg.get("max_tokens") or 2048),
+                         hurry_max_tokens=int(model_cfg.get("last_chance_max_tokens") or 1024))
+    if provider == "bot":       # an entrant's own code, in a process of its own (bench/bot_sandbox.py)
+        from bench.bot_sandbox import BotLLM
+        asks = model_cfg.get("asks")
+        return BotLLM(seat, model_cfg["code"], model=make_llm({**model_cfg, **asks}, seat, api_key) if asks else None,
+                      confined=model_cfg.get("confined", True))
     if not api_key:
         raise RuntimeError("OPENROUTER_API_KEY is not set")
     llm = OpenRouterLLM(model_cfg["model"], api_key,
@@ -102,7 +113,10 @@ def limits_for(model_cfg: dict, settings: dict) -> DriverLimits:
 
 
 def _public_cfg(cfg: dict) -> dict:
-    return {k: v for k, v in cfg.items() if k not in ("api_key",)}
+    out = {k: v for k, v in cfg.items() if k not in ("api_key", "code", "base_url")}
+    if cfg.get("code") is not None:     # a bot's text is long and kept with its entry: here only which one it was
+        out["code_sha"] = hashlib.sha256(cfg["code"].encode()).hexdigest()
+    return out
 
 
 class MatchRunner:
