@@ -12,6 +12,9 @@
 # repository. A score therefore dates from its run: running a model again updates it to the current pool, without
 # replaying anything.
 #
+# **Watch the games:** every game can be replayed move by move, with the models' reasoning, at
+# [botbowlbench.com/kaggle](https://botbowlbench.com/kaggle), which also shows the latest ratings of all models.
+#
 # The engine and harness come from [botbowlbench](https://github.com/AndreasThinks/botbowlbench).
 
 # %%
@@ -53,7 +56,8 @@ TURNS_PER_HALF = int(os.environ.get("BOTBOWL_TURNS", 4))   # a full game has 8; 
 
 @kbench.task(name="bot-bowl-league",
              description="Coach a 5-a-side fantasy football team against other models, by tool calls. "
-                         "Score: Elo-scale rating over all games, with its 95% range.")
+                         "Score: Elo-scale rating over all games, with its 95% range. "
+                         "Replays and latest ratings: https://botbowlbench.com/kaggle")
 def bot_bowl_league(llm) -> tuple[float, float]:
     stored = kaggle_pool.load(turns_per_half=TURNS_PER_HALF)
     fixtures = kaggle_pool.fixtures(llm.model, stored, kbench.llms)
