@@ -470,3 +470,16 @@ def test_the_guide_covers_every_open_kind(site, monkeypatch):
     view = {"side", "my_turn", "decision", "score", "half", "turn", "rerolls", "score_x", "ball", "players", "legal",
             "moves", "setup_legal", "text", "last_result", "seconds_left"}
     assert all(f"<code>{k}</code>" in page for k in view)
+
+
+def test_the_gpus_are_found_on_kaggles_benchmark_image(tmp_path, monkeypatch):
+    """There, the driver is mounted but neither its tools nor its libraries are on any search path."""
+    from bench import own_model
+    for name in ("nvidia0", "nvidia1", "nvidiactl", "nvidia-uvm", "nvidia-uvm-tools", "null"):
+        (tmp_path / name).touch()
+    assert own_model.gpus(str(tmp_path)) == 2
+    monkeypatch.delenv("LD_LIBRARY_PATH", raising=False)
+    monkeypatch.setenv("MODEL_PROXY_API_KEY", "secret")
+    env = own_model._clean_env()
+    assert env["LD_LIBRARY_PATH"] == "/usr/local/nvidia/lib64" and env["PATH"].endswith(":/opt/bin")
+    assert "MODEL_PROXY_API_KEY" not in env

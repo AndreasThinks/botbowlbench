@@ -124,6 +124,26 @@ def test_forward_model_revert_every_step():
         game.step(get_random_action(game))
 
 
+def test_swapping_two_players_is_reverted():
+    """Set-up swaps players when one is placed on another's square, as a second formation does."""
+    game = get_game_turn()
+    game.enable_forward_model()
+    a, b = game.get_players_on_pitch(game.state.home_team)[:2]
+    pos_a, pos_b = a.position, b.position
+    step = game.get_step()
+
+    game.swap(a, b)
+    assert (a.position, b.position) == (pos_b, pos_a)
+    assert game.get_player_at(pos_b) is a and game.get_player_at(pos_a) is b
+
+    game.revert(step)
+    assert (a.position, b.position) == (pos_a, pos_b)
+    assert game.get_player_at(pos_a) is a and game.get_player_at(pos_b) is b
+
+    game.swap(a, a)
+    assert a.position == pos_a and game.get_player_at(pos_a) is a
+
+
 def get_game(fast_mode=True, human_agents=True):
     config = load_config("bot-bowl")
     config.fast_mode = fast_mode

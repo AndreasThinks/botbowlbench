@@ -23,6 +23,8 @@ VLLM = "vllm==0.32.0"
 ENV = "/tmp/own-model"              # outside the notebook's output folder
 PORT = 8011
 START_MINUTES = 25
+# where Kaggle mounts the GPU driver; its benchmark image, unlike the ordinary notebooks' one, doesn't search there
+DRIVER_BIN, DRIVER_LIB = "/opt/bin", "/usr/local/nvidia/lib64"
 
 
 def parse(weights: str):
@@ -32,12 +34,9 @@ def parse(weights: str):
     return m.group(1), m.group(2)
 
 
-def gpus() -> int:
-    try:
-        out = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.TimeoutExpired):
-        return 0
-    return out.stdout.count("GPU ") if out.returncode == 0 else 0
+def gpus(dev: str = "/dev") -> int:
+    """How many GPUs the notebook has. Kaggle's benchmark image leaves nvidia-smi off the PATH, so count the devices."""
+    return len([d for d in os.listdir(dev) if re.fullmatch(r"nvidia\d+", d)])
 
 
 def _run(*cmd, **kw):
@@ -101,10 +100,13 @@ def _context(path: str) -> int:
 
 
 def _clean_env() -> dict:
-    """The environment for the server: no Kaggle tokens or Model Proxy keys."""
-    return {k: v for k, v in os.environ.items()
-            if k in ("PATH", "HOME", "LANG", "LD_LIBRARY_PATH", "HTTPS_PROXY", "SSL_CERT_FILE")
-            or k.startswith(("NVIDIA_", "CUDA_"))}
+    """The environment for the server: no Kaggle tokens or Model Proxy keys, and the GPU driver found."""
+    env = {k: v for k, v in os.environ.items()
+           if k in ("PATH", "HOME", "LANG", "LD_LIBRARY_PATH", "HTTPS_PROXY", "SSL_CERT_FILE")
+           or k.startswith(("NVIDIA_", "CUDA_"))}
+    for key, folder in (("PATH", DRIVER_BIN), ("LD_LIBRARY_PATH", DRIVER_LIB)):
+        env[key] = os.pathsep.join(filter(None, [env.get(key), folder]))
+    return env
 
 
 def look_up(repo: str, get=None) -> str:
