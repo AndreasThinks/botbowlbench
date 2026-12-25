@@ -1,7 +1,8 @@
 name: Kaggle new models
 
-# Checks every three hours whether Kaggle offers a model the benchmark doesn't have yet, and runs it (10 games) when the
-# free quota allows: see bench/kaggle_auto.py for the limits. kaggle-sync.yml then uploads its games as usual. A model
+# Checks every three hours whether a model's games are unfinished, however its run was started, or Kaggle offers a
+# model the benchmark doesn't have yet, and runs it (10 games in all) when the free quota allows: see
+# bench/kaggle_auto.py for the limits. It first uploads finished runs' games, so that none is played twice when kaggle-sync.yml is late. A model
 # that would cost too much, or keeps failing, is parked in a GitHub issue instead.
 #
 # Off until the repository variable KAGGLE_AUTO_ADD is set to "on" (Settings > Secrets and variables > Actions >
@@ -41,7 +42,13 @@ jobs:
     - uses: actions/setup-python@v5
       with:
         python-version: '3.12'
-    - run: pip install -q kaggle==2.2.6 requests
+    - run: pip install -q kaggle==2.2.6 numpy requests
+    - name: Upload the games of finished runs
+      run: |
+        kaggle benchmarks tasks download botbowl-bench -o out && mkdir -p out
+        python -m bench kaggle-import out --url https://botbowlbench.com
+      env:
+        ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
     - name: Decide
       run: |
         python -m bench.kaggle_auto decision.json
@@ -49,7 +56,7 @@ jobs:
         echo "action=$(jq -r .action decision.json)" >> "$GITHUB_ENV"
         echo "model=$(jq -r '.model // ""' decision.json)" >> "$GITHUB_ENV"
         echo "slug=$(jq -r '.slug // ""' decision.json)" >> "$GITHUB_ENV"
-    - name: Start the run (the games are uploaded by kaggle-sync.yml once it ends)
+    - name: Start the run (its games are uploaded once it ends)
       if: env.action == 'run' && env.DRY_RUN != 'true'
       run: |
         kaggle benchmarks tasks run botbowl-bench -m "$slug"

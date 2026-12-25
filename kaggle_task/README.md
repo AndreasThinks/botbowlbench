@@ -47,7 +47,8 @@ python -m bench.kaggle_pool            # prints the current ratings
 
 ## New models
 
-`kaggle-auto.yml` checks every three hours for models Kaggle has started offering and runs one when the quota allows
+`kaggle-auto.yml` checks every three hours for models with unfinished games and for models Kaggle has started offering,
+and runs one when the quota allows
 (`bench/kaggle_auto.py`). It is off until the repository variable `KAGGLE_AUTO_ADD` is `on`.
 
 - Only on a fresh daily quota ($9 of $10 left) and with $20 of the month kept back, one run at a time, at most 4 new
@@ -55,8 +56,9 @@ python -m bench.kaggle_pool            # prints the current ratings
   before another one starts.
 - From a model's first games it estimates the cost of all 10. Over $25, or after 2 runs that added no game, the model is
   parked in a GitHub issue and nothing else is added until a person settles it. Each new model also gets a notice issue.
-- Models offered before it started are listed in `models.json` (`known`) and are only run by hand. Put a model in `skip`
-  to keep it out.
+- Models offered before it started are listed in `models.json` (`known`) and are only started by hand, for example from
+  the task's page on Kaggle. A run that stops short is then finished like any other. Put a model in `skip` to keep it out.
+- A model Kaggle refuses at once (Kimi K3.1 Pro on 2026-12-23: "not found") gets one try a day for a week.
 - Repository variables `MAX_NEW_PER_MONTH`, `MAX_MODEL_USD`, `MIN_DAILY` and `MIN_MONTHLY` change the limits. "Run
   workflow" with "dry run" shows the decision without running anything.
 
