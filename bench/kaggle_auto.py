@@ -10,10 +10,12 @@ A run can't be told to stop at a budget, so the limits are on when one may start
 - at most ``MAX_NEW_PER_MONTH`` new models a calendar month (UTC);
 - a model whose run stopped short (usually the daily quota) is finished on the following days before a new one starts,
   unless its stored games show the whole set would cost more than ``MAX_MODEL_USD``: it is then parked for a person.
-- a model whose runs keep failing is parked too.
+- a model whose runs keep failing is parked too. One that Kaggle refuses at once (its proxy may not serve a model it
+  lists) costs nothing, so it gets a try a day for ``MAX_QUICK_FAILS`` days, and holds nothing else up meanwhile.
 
-Models offered before the workflow existed are listed in ``kaggle_task/models.json`` and left alone, with any in its
-``skip`` list. Every limit can be changed by an environment variable of the same name.
+Models offered before the workflow existed are listed in ``kaggle_task/models.json`` as ``known`` and left alone, until
+a person runs one on Kaggle: it is then finished like any other. Models in ``skip`` are never run. Limits
+read with ``_env`` below can be changed by an environment variable of the same name.
 """
 import datetime as dt
 import json
@@ -34,8 +36,11 @@ MAX_NEW_PER_MONTH = int(_env("MAX_NEW_PER_MONTH", 4))
 MIN_DAILY = _env("MIN_DAILY", 9.0)          # of $10: the day's quota is (nearly) untouched
 MIN_MONTHLY = _env("MIN_MONTHLY", 20.0)     # of $100: kept for runs started by hand
 MAX_MODEL_USD = _env("MAX_MODEL_USD", 25.0)  # a model's 10 games, both sides
-SYNC_MINUTES = _env("SYNC_MINUTES", 75)     # kaggle-sync.yml uploads finished runs' games every half hour
+SYNC_MINUTES = _env("SYNC_MINUTES", 10)     # the workflow uploads finished runs' games just before each check
 MAX_FAILED_RUNS = 2                         # that added no game, before a model is parked
+QUICK_FAIL = dt.timedelta(minutes=5)        # a run that fails this soon has cost next to nothing
+MAX_QUICK_FAILS = 7
+RETRY_AFTER = dt.timedelta(hours=20)
 
 
 def cost_estimate(model: str, results: List[dict], todo) -> Optional[float]:
@@ -61,8 +66,10 @@ def decide(offered: List[str], results: List[dict], runs: List[dict], quota: Dic
     models file. Runs may carry ``started`` (datetime). Returns {action: run|wait|park, model, slug, reason, notes}."""
     now = now or dt.datetime.now(dt.timezone.utc)
     slugs = {pool.key(s): s for s in offered}
-    left_alone = set(listed.get("known", [])) | set(listed.get("skip", [])) | set(pool.SEEDS)
     members = {m for r in results for m in (r["home_model"], r["away_model"])}
+    known = set(listed.get("known", []))
+    by_hand = known & (members | {pool.key(r["model"]) for r in runs})      # known, but a person has run it
+    left_alone = (known - by_hand) | set(listed.get("skip", [])) | set(pool.SEEDS)
     notes = []
 
     def out(action, reason, model=None):
@@ -79,8 +86,19 @@ def decide(offered: List[str], results: List[dict], runs: List[dict], quota: Dic
         quota after some games doesn't count."""
         last = max((r.get("finished_at") or 0 for r in results if model in (r["home_model"], r["away_model"])),
                    default=0)
-        return sum(r["state"] == "errored" for r in runs if pool.key(r["model"]) == model
-                   and (r.get("started") is None or r["started"].timestamp() > last))
+        return [r for r in runs if r["state"] == "errored" and pool.key(r["model"]) == model
+                and (r.get("started") is None or r["started"].timestamp() > last)]
+
+    def health(model):
+        """'ok', 'failed' (needs a person) or 'resting' (Kaggle refused it at once, try again later)."""
+        failed = failures(model)
+        quick = [r for r in failed if r.get("started") and r.get("ended") and r["ended"] - r["started"] <= QUICK_FAIL]
+        if len(failed) - len(quick) >= MAX_FAILED_RUNS or len(quick) >= MAX_QUICK_FAILS:
+            return "failed"
+        if quick and now - max(r["ended"] for r in quick) < RETRY_AFTER:
+            notes.append(f"{model}: Kaggle refused its last run at once, to be tried again a day later")
+            return "resting"
+        return "ok"
 
     # newcomers already started come first, so that each one finishes its set
     started = sorted(m for m in members - left_alone if m in slugs)
@@ -92,18 +110,25 @@ def decide(offered: List[str], results: List[dict], runs: List[dict], quota: Dic
         if estimate is not None and estimate > MAX_MODEL_USD:
             return out("park", f"its {len(todo)} remaining games would bring its total to about ${estimate:.2f}, "
                                f"over the ${MAX_MODEL_USD:.0f} limit", model)
-        if failures(model) >= MAX_FAILED_RUNS:
-            return out("park", f"{MAX_FAILED_RUNS} of its runs failed without adding a game", model)
+        state = health(model)
+        if state == "failed":
+            return out("park", f"{len(failures(model))} of its runs failed without adding a game", model)
+        if state == "resting":
+            continue
         return _if_quota(out, quota, model, f"finishing its games ({len(todo)} left"
                          + (f", about ${estimate:.2f} in all)" if estimate is not None else ")"))
 
-    this_month = {m for m in members - left_alone
+    this_month = {m for m in members - left_alone - by_hand
                   if min((r.get("finished_at") or 0) for r in results if m in (r["home_model"], r["away_model"]))
                   >= now.replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp()}
     new = [m for m in slugs if m not in left_alone and m not in members]
-    for model in [m for m in new if failures(m) >= MAX_FAILED_RUNS]:
-        notes.append(f"{model}: {MAX_FAILED_RUNS} runs failed without a game, left out")
-    new = [m for m in new if failures(m) < MAX_FAILED_RUNS]
+    states = {m: health(m) for m in new}
+    for model in [m for m in new if states[m] == "failed"]:
+        notes.append(f"{model}: {len(failures(model))} runs failed without a game, left out")
+    new = [m for m in new if states[m] == "ok"]
+    chosen = [m for m in new if m in by_hand]   # a person picked these: they come first, without a monthly limit
+    if chosen:
+        return _if_quota(out, quota, chosen[0], "started by hand, but it has no games yet")
     if not new:
         return out("wait", "no new models on Kaggle")
     if len(this_month) >= MAX_NEW_PER_MONTH:

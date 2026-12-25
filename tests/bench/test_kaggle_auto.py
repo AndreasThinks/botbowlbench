@@ -47,7 +47,7 @@ def test_no_run_without_enough_quota(seeded, quota):
 def test_no_run_while_another_is_going_or_its_games_are_on_their_way(seeded):
     offered = OFFERED + ["acme-9"]
     assert decide(seeded, offered, [{"model": "gpt-6.2-sol", "state": "running", "ended": None}])["action"] == "wait"
-    just = [{"model": "gpt-6.2-sol", "state": "completed", "ended": NOW - dt.timedelta(minutes=20)}]
+    just = [{"model": "gpt-6.2-sol", "state": "completed", "ended": NOW - dt.timedelta(minutes=5)}]
     assert decide(seeded, offered, just)["action"] == "wait"
     earlier = [{"model": "gpt-6.2-sol", "state": "completed", "ended": NOW - dt.timedelta(hours=3)}]
     assert decide(seeded, offered, earlier)["action"] == "run"
@@ -93,3 +93,42 @@ def test_cost_estimate_uses_each_sides_average():
     results = [game("new", "a", home_cost=1.0, away_cost=0.5)]
     assert auto.cost_estimate("new", results, [("a", "away"), ("b", "home")]) == 1.5 + 1.5 + 2.0
     assert auto.cost_estimate("other", results, [("a", "home")]) is None
+
+
+def errored(model, ago, lasted):
+    ended = NOW - ago
+    return {"model": model, "state": "errored", "started": ended - lasted, "ended": ended}
+
+
+DAY, HOUR, SECONDS = dt.timedelta(days=1), dt.timedelta(hours=1), dt.timedelta(seconds=20)
+
+
+def test_a_known_model_run_by_hand_is_finished(seeded):
+    results = seeded + played("gpt-6.3-astra", seeded, cost=0.8, n=2, when=NOW - 2 * DAY)
+    cut = [errored("gpt-6.3-astra", 2 * DAY - HOUR, 3 * HOUR)]
+    d = decide(results, OFFERED + ["zeta-1"], cut)
+    assert (d["action"], d["model"]) == ("run", "gpt-6.3-astra") and "8 left" in d["reason"]
+    assert decide(results, runs=cut, quota={"daily": 3.0, "monthly": 90.0})["action"] == "wait"
+
+
+def test_a_model_kaggle_refuses_at_once_gets_a_try_a_day(seeded):
+    refused = errored("gpt-6.3-astra", 2 * DAY, SECONDS)
+    d = decide(seeded, OFFERED + ["zeta-1"], [refused])
+    assert (d["action"], d["model"]) == ("run", "gpt-6.3-astra")
+    # tried again just now: other models go on meanwhile
+    d = decide(seeded, OFFERED + ["zeta-1"], [refused, errored("gpt-6.3-astra", HOUR, SECONDS)])
+    assert (d["action"], d["model"]) == ("run", "zeta-1") and "gpt-6.3-astra" in d["notes"][0]
+    assert decide(seeded, runs=[refused] * 6)["model"] == "gpt-6.3-astra"
+    assert decide(seeded, runs=[refused] * 7)["action"] == "wait"
+
+
+def test_a_skipped_model_stays_out_even_with_games(seeded):
+    results = seeded + played("grok-9", seeded, n=2)
+    assert decide(results, runs=[errored("grok-9", DAY, HOUR)])["action"] == "wait"
+
+
+def test_models_run_by_hand_dont_use_up_the_months_new_ones(seeded):
+    results = list(seeded)
+    for m in ["a-1", "b-1", "c-1", "gpt-6.3-astra"]:
+        results += played(m, results, when=NOW - 2 * DAY)
+    assert decide(results, OFFERED + ["a-1", "b-1", "c-1", "e-1"])["model"] == "e-1"
