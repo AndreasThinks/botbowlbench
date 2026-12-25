@@ -27,22 +27,22 @@ kaggle benchmarks quota</pre>
 <p>Fill in <a href="/community#enter">the form</a>. Your browser downloads your notebook, a <code>.py</code> file with your entry and its secret token filled in, and opens your entry's page. Keep the file private until your run is done, and don't edit it: a changed notebook can't be verified. Use the same browser for the last step, because only it remembers your token.</p>
 
 <h2>4. Run it once on Kaggle</h2>
-<p>In the folder with the file, push it as a benchmark task:</p>
-<pre class="cm-code">kaggle benchmarks tasks push botbowl-bench-entry -f botbowl-bench-YOUR-ENTRY.py</pre>
+<p>In the folder with the file, push it as a benchmark task. Each entry gets a task of its own, named after it, which stays private until you publish it. Your entry's page shows these commands with the names filled in:</p>
+<pre class="cm-code">kaggle benchmarks tasks push botbowl-YOUR-ENTRY -f botbowl-bench-YOUR-ENTRY.py</pre>
 <p>Kaggle runs a task once by itself when you push it, with its default model. What happens next depends on your entry:</p>
 <ul>
   <li><b>Strategy notes, or a bot that asks a model:</b> that first run stops before playing and costs nothing, unless your model is Kaggle's default. Now start the real run with the model you registered:
-    <pre class="cm-code">kaggle benchmarks tasks run botbowl-bench-entry -m google/gemini-3.8-flash</pre></li>
+    <pre class="cm-code">kaggle benchmarks tasks run botbowl-YOUR-ENTRY -m google/gemini-3.8-flash</pre></li>
   <li><b>A bot on its own:</b> the run Kaggle just started is your entry. Don't start another.</li>
   {% if own_models %}<li><b>Your own model:</b> that first run has no GPU and stops before playing. Your entry's page shows how to run the notebook again with one.</li>{% endif %}
 </ul>
 <p>Follow it with these. The 10 games took our example bot 50 minutes. With a model on your side, expect one to several hours.{% if own_models %} One game with Qwen3-4B on Kaggle's GPUs took 42 minutes, so plan for about 7 hours of your 30 free GPU hours a week.{% endif %}</p>
-<pre class="cm-code">kaggle benchmarks tasks status botbowl-bench-entry
-kaggle benchmarks tasks logs botbowl-bench-entry</pre>
+<pre class="cm-code">kaggle benchmarks tasks status botbowl-YOUR-ENTRY
+kaggle benchmarks tasks logs botbowl-YOUR-ENTRY</pre>
 <p><b>Only the first run that starts playing counts.</b> At its start the notebook asks this site for a number that sets the dice. We count every request, so nobody can run ten times and keep the best.</p>
 
 <h2>5. Publish it and send us the address</h2>
-<pre class="cm-code">kaggle benchmarks tasks publish botbowl-bench-entry
+<pre class="cm-code">kaggle benchmarks tasks publish botbowl-YOUR-ENTRY
 kaggle kernels list --mine --sort-by dateRun</pre>
 <p>Publishing makes the task and its notebook public, which is how we read them. The second command lists your notebooks, latest first: yours is called <code>your-name/new-benchmark-task-1a2b3</code>. Paste that into your entry's page and press <b>Check my entry</b>.</p>
 
@@ -58,7 +58,7 @@ kaggle kernels list --mine --sort-by dateRun</pre>
     <tr><td>"We can't read that notebook"</td><td>Publish the task and check the address, then send it again. Your run still counts.</td></tr>
     <tr><td>"No version of the notebook has games played with the entry's first salt"</td><td>Check that you sent this entry's notebook and that its run has finished, then send it again.</td></tr>
     <tr><td>"Notebook is the registered one, unchanged" failed</td><td>The file was edited. Register again and push the new file as it is.</td></tr>
-    <tr><td>You pushed two entries</td><td>Both use the same task on Kaggle, so finish one entry and see it verified before you push the next.</td></tr>
+    <tr><td>"Kaggle recorded a completed run of the entry task" failed</td><td>Check that the run finished, and that you pushed the file under the task name on your entry's page.</td></tr>
   </tbody>
 </table></div>
 

@@ -48,7 +48,8 @@ from bench.driver import STRATEGY_MAX_CHARS
 
 TEMPLATE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "kaggle_task",
                         "community_entry.py")
-RESERVED = {"guide"}                  # entry names that are pages
+RESERVED = {"guide", "bench"}         # entry names that are a page, or would give the main benchmark's task name
+TEMPLATE_TASK = "botbowl-bench-entry"  # the task name in the template, and of every entry before each had its own
 ENTRY_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$")
 MODEL_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,40}/[A-Za-z0-9][A-Za-z0-9_.:@-]{0,80}$")
 KAGGLE_USER_RE = re.compile(r"^[A-Za-z0-9_-]{1,50}$")
@@ -72,6 +73,7 @@ CREATE TABLE IF NOT EXISTS community_entries (
     status TEXT NOT NULL,            -- registered | checking | verified | rejected | hidden
     notebook TEXT,                   -- owner/slug of the published task's notebook on Kaggle
     version INTEGER,                 -- the notebook version that counted
+    task TEXT NOT NULL DEFAULT 'botbowl-bench-entry',  -- the entry's task on Kaggle
     model TEXT NOT NULL,             -- a Kaggle model (google/gemini-3.8-flash), hf:owner/name@commit, or empty
     checks TEXT,                     -- JSON list of {check, ok, detail}
     reason TEXT,                     -- why it was rejected, in plain words
@@ -139,7 +141,10 @@ def render(entry: dict, template: Optional[str] = None) -> str:
                               flags=re.M)
         if n != 1:
             raise RuntimeError(f"the notebook template has no {name} line")
-    return template
+    old, new = f'@kbench.task(name="{TEMPLATE_TASK}"', f'@kbench.task(name="{entry["task"]}"'
+    if template.count(old) != 1:
+        raise RuntimeError("the notebook template has no task name")
+    return template.replace(old, new)
 
 
 def code_cells(py_source: str) -> List[str]:
@@ -166,7 +171,7 @@ def public(entry: dict, with_strategy: Optional[bool] = None) -> dict:
     if with_strategy is None:
         with_strategy = entry["status"] == "verified"
     out = {k: entry.get(k) for k in ("id", "kaggle_user", "status", "notebook", "version", "model", "reason",
-                                     "created_at", "submitted_at", "checked_at", "ref")}
+                                     "created_at", "submitted_at", "checked_at", "ref", "task")}
     out["checks"] = json.loads(entry["checks"]) if entry.get("checks") else []
     out["games"] = json.loads(entry["games"]) if entry.get("games") else []
     out["kind"] = kind(entry)
@@ -229,10 +234,13 @@ def register(name: str, kaggle_user: str, model: str, strategy: str, bot: str = 
         except ValueError as e:
             raise EntryError(str(e))
     entry = {"id": name, "kaggle_user": kaggle_user, "model": model, "strategy": strategy, "bot": bot,
-             "ref": full_git_sha(), "token": secrets.token_hex(16), "status": "registered", "created_at": time.time()}
+             # a task of its own keeps the notebook, and the token in it, private until the entrant publishes it: a
+             # new version of a task that is public already would show the token before the run
+             "task": f"botbowl-{name}", "ref": full_git_sha(), "token": secrets.token_hex(16),
+             "status": "registered", "created_at": time.time()}
     try:
-        db.execute("INSERT INTO community_entries(id, kaggle_user, model, strategy, bot, ref, token, status, "
-                   "created_at) VALUES(:id, :kaggle_user, :model, :strategy, :bot, :ref, :token, :status, "
+        db.execute("INSERT INTO community_entries(id, kaggle_user, model, strategy, bot, task, ref, token, status, "
+                   "created_at) VALUES(:id, :kaggle_user, :model, :strategy, :bot, :task, :ref, :token, :status, "
                    ":created_at)", entry)
     except Exception as e:
         if "UNIQUE" in str(e) or "PRIMARY KEY" in str(e):
@@ -504,7 +512,7 @@ def verify(entry_id: str, source=None, league: Optional[set] = None) -> dict:
         model = ((run or {}).get("modelVersion") or {}).get("slug")
         task = ((run or {}).get("taskVersion") or {}).get("name")
         checks.add("Kaggle recorded a completed run of the entry task",
-                   state == "BENCHMARK_TASK_RUN_STATE_COMPLETED" and task == "botbowl-bench-entry",
+                   state == "BENCHMARK_TASK_RUN_STATE_COMPLETED" and task == entry["task"],
                    f"{task}: {state}")
         if kind(entry) in ("prompt", "bot+model"):
             checks.add("Kaggle ran the registered model",
