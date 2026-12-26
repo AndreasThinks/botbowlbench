@@ -104,6 +104,12 @@ class KaggleRunError(RuntimeError):
     """The games can't be scored: Kaggle or the harness failed, not the model's play."""
 
 
+class WrongModel(KaggleRunError, AssertionError):
+    """The task runs with another model than its entry's, as it does when Kaggle runs a pushed task with its default
+    model. An AssertionError, because Kaggle lets a task whose run ends with one be run again with other models. After
+    any other error it calls the task itself broken and refuses."""
+
+
 class KaggleLLM:
     """A chat backend for Kaggle's Model Proxy (OpenAI-compatible), with the interface SeatDriver expects."""
 
@@ -243,7 +249,7 @@ def entry_seat(model: str, bot: str, running: str, log=print) -> dict:
     elif model:
         if pool.key(running) != pool.key(model):
             # e.g. the run Kaggle makes with its default model when the task is pushed: no games, no salt, no cost
-            raise KaggleRunError(f"this entry is for {model}; run the task with that model, not {running}")
+            raise WrongModel(f"this entry is for {model}; run the task with that model, not {running}")
         seat = {"provider": "kaggle", "model": running}
     if bot:
         return {"provider": "bot", "code": bot, "asks": seat or None, "model": model or "bot"}

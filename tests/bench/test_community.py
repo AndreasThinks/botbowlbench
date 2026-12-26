@@ -431,6 +431,14 @@ def test_registering_bots_and_own_models(site, monkeypatch):
         kaggle.entry_seat(pin, "", "google/gemini-3.8-flash")
 
 
+def test_the_run_with_kaggles_default_model_doesnt_break_the_task():
+    from bench import kaggle
+    # Kaggle's Task.run catches only an AssertionError; any other error leaves the pushed task unusable
+    with pytest.raises(AssertionError, match="run the task with that model"):
+        kaggle.entry_seat("anthropic/claude-haiku-5-5", "", "google/gemini-3.8-flash")
+    assert issubclass(kaggle.WrongModel, kaggle.KaggleRunError)
+
+
 def test_the_notebook_fits_kaggles_limits():
     from bench import community
     task = ast.parse(open(community.TEMPLATE).read())
