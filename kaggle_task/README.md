@@ -55,7 +55,7 @@ and runs one when the quota allows
   models a calendar month. A run spends at most one day's quota; a model cut short by it finishes on the next days
   before another one starts.
 - From a model's first games it estimates the cost of all 10. Over $25, or after 2 runs that added no game, the model is
-  parked in a GitHub issue and nothing else is added until a person settles it. Each new model also gets a notice issue.
+  parked: the job fails, which GitHub emails, and nothing else is added until a person settles it.
 - Models offered before it started are listed in `models.json` (`known`) and are only started by hand, for example from
   the task's page on Kaggle. A run that stops short is then finished like any other. Put a model in `skip` to keep it out.
 - A model Kaggle refuses at once (Kimi K3.1 Pro on 2026-12-23: "not found") gets one try a day for a week.
