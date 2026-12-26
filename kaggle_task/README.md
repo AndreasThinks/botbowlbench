@@ -91,6 +91,8 @@ site the notebook's address. An entry is one of:
 
 How they are run and checked:
 
+- Each entry has a Kaggle task of its own, `botbowl-<entry>`, so its notebook, with the token in it, stays private until
+  the entrant publishes it after the run. (Entries registered before this used one shared task, `botbowl-bench-entry`.)
 - The entry plays as `<model>+<entry>` (`bot+<entry>` for a bot without a model) against 5 of the benchmark's models
   spread across the ratings, home and away, with its notes in the system prompt, if any, and chat turned off. Its games never reach `results.jsonl` or the league.
 - At the start of a run the notebook asks the site for a salt, which goes into every game's dice seed. Every request is

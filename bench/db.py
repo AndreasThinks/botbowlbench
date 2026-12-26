@@ -103,6 +103,7 @@ _DB_PATH = None
 
 # columns added after the first release; created on start-up for existing databases
 MIGRATIONS = {
+    "community_entries": [("task", "TEXT NOT NULL DEFAULT 'botbowl-bench-entry'")],   # bench/community.py
     "matches": [("seed", "INTEGER"), ("meta", "TEXT"), ("admissible", "INTEGER")],
 }
 

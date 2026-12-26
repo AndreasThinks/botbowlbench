@@ -13,19 +13,19 @@
     <li><b>Push it to Kaggle as a benchmark task</b>, signed in to your Kaggle account:
       <pre class="cm-code">pip install kaggle
 kaggle auth login
-kaggle benchmarks tasks push botbowl-bench-entry -f <span id="file"></span></pre></li>
+kaggle benchmarks tasks push <span class="task"></span> -f <span id="file"></span></pre></li>
     <li data-for="prompt bot+model"><b>Run it once</b> with the model you registered. Only this first run counts:
-      <pre class="cm-code">kaggle benchmarks tasks run botbowl-bench-entry -m <span id="model"></span> --wait</pre>
+      <pre class="cm-code">kaggle benchmarks tasks run <span class="task"></span> -m <span id="model"></span> --wait</pre>
       Pushing also runs the task once with Kaggle's default model. With any model other than yours it stops before playing, at no cost. If you registered Kaggle's default model, that run is your run, and this step isn't needed.</li>
     <li data-for="bot"><b>Wait for its run.</b> Pushing the task runs it once by itself, and that run is your entry: your bot plays its 10 games. Follow it with:
-      <pre class="cm-code">kaggle benchmarks tasks status botbowl-bench-entry</pre></li>
+      <pre class="cm-code">kaggle benchmarks tasks status <span class="task"></span></pre></li>
     <li data-for="own-model"><b>Run it on a GPU.</b> Pushing the task runs it once without a GPU, and that run stops before playing. Then run its notebook again with one (take its name from your task's page on Kaggle):
       <pre class="cm-code">kaggle kernels pull your-name/new-benchmark-task-1a2b3 -m -p entry
 # in entry/kernel-metadata.json, set "enable_gpu": true
 kaggle kernels push -p entry --accelerator NvidiaTeslaT4</pre>
       Only the first run that plays counts. It uses your Kaggle GPU hours, and can take most of a 12-hour session with a slow model.</li>
     <li><b>Publish the task</b>, which makes its notebook public so we can read it:
-      <pre class="cm-code">kaggle benchmarks tasks publish botbowl-bench-entry</pre></li>
+      <pre class="cm-code">kaggle benchmarks tasks publish <span class="task"></span></pre></li>
     <li><b>Tell us where it is.</b> Paste the notebook's address from Kaggle (<code>kaggle kernels list --mine --sort-by dateRun</code> shows it first):
       <form id="submit" class="cm-form cm-inline">
         <input name="notebook" required placeholder="kaggle.com/code/your-name/new-benchmark-task-1a2b3">
@@ -86,6 +86,7 @@ function load() {
     document.getElementById("steps").hidden = !mine;
     document.querySelectorAll("#steps [data-for]").forEach((el) => { el.hidden = !el.dataset.for.split(" ").includes(e.kind); });
     document.getElementById("file").textContent = `botbowl-bench-${ID}.py`;
+    document.querySelectorAll("#steps .task").forEach((el) => { el.textContent = e.task; });
     document.getElementById("model").textContent = e.model;
     const list = document.getElementById("checks");
     list.innerHTML = "";

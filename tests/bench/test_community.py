@@ -2,6 +2,7 @@
 import ast
 import json
 import os
+import re
 import shutil
 import zipfile
 
@@ -105,7 +106,7 @@ def run_entry(tmp_path, entry, salt, name="run"):
                 entry={"id": entry["id"], "strategy": entry["strategy"], "salt": salt})
     (out / "botbowl-bench-entry-run_id_Run_1_acme_model.run.json").write_text(json.dumps({
         "state": "BENCHMARK_TASK_RUN_STATE_COMPLETED", "modelVersion": {"slug": MODEL},
-        "taskVersion": {"name": "botbowl-bench-entry"}}))
+        "taskVersion": {"name": entry["task"]}}))
     return out
 
 
@@ -371,7 +372,7 @@ def test_a_bot_entry_is_verified_and_shown_as_a_bot(site, bots, tmp_path, monkey
                 entry={"id": "my-bot", "strategy": "", "salt": salt, "seat": seat})
     (out / "x.run.json").write_text(json.dumps({
         "state": "BENCHMARK_TASK_RUN_STATE_COMPLETED", "modelVersion": {"slug": "google/gemini-3.8-flash"},
-        "taskVersion": {"name": "botbowl-bench-entry"}}))
+        "taskVersion": {"name": "botbowl-my-bot"}}))
     monkeypatch.setenv("DATA_DIR", data_dir)
     fake = FakeKaggle()
     fake.add(community.code_cells(text), out)
@@ -464,7 +465,7 @@ def test_an_unpublished_notebook_is_explained_and_can_be_sent_again(site):
 
 def test_the_guide_covers_every_open_kind(site, monkeypatch):
     page = site.get("/community/guide").data.decode()
-    assert "act(view)" in page and "botbowl-bench-entry" in page and "Your own model" not in page
+    assert "act(view)" in page and "botbowl-YOUR-ENTRY" in page and "Your own model" not in page
     monkeypatch.setenv("COMMUNITY_OWN_MODELS", "1")
     assert "Your own model" in site.get("/community/guide").data.decode()
     view = {"side", "my_turn", "decision", "score", "half", "turn", "rerolls", "score_x", "ball", "players", "legal",
@@ -483,3 +484,30 @@ def test_the_gpus_are_found_on_kaggles_benchmark_image(tmp_path, monkeypatch):
     env = own_model._clean_env()
     assert env["LD_LIBRARY_PATH"] == "/usr/local/nvidia/lib64" and env["PATH"].endswith(":/opt/bin")
     assert "MODEL_PROXY_API_KEY" not in env
+
+
+def test_each_entry_has_its_own_task_and_older_entries_keep_theirs(site, tmp_path):
+    """A second version of a task that is public already would show the entry's token before its run."""
+    import sqlite3
+
+    from bench import community, db
+    first, second = register(site), register(site, "cage")
+    assert (first["task"], second["task"]) == ("botbowl-zone-defence", "botbowl-cage")
+    assert '@kbench.task(name="botbowl-cage",' in second["notebook"]
+    refused = site.post("/api/community/entries", json={"name": "bench", "kaggle_user": "Coach_1", "model": MODEL,
+                                                         "strategy": "x"})
+    assert refused.status_code == 400       # botbowl-bench is the main benchmark's task
+
+    # an entry from before the column: its notebook must still come out as the site gave it out
+    path = str(tmp_path / "old.db")
+    with sqlite3.connect(path) as c:
+        c.executescript(re.sub(r"\n    task TEXT.*", "", community.SCHEMA))
+        c.execute("INSERT INTO community_entries(id, kaggle_user, strategy, ref, token, status, model, created_at) "
+                  "VALUES('old', 'Coach_1', 'notes', 'abc', 't', 'registered', ?, 1)", (MODEL,))
+    current = db._DB_PATH
+    try:
+        db.init(path)
+        old = community.get("old")
+        assert old["task"] == "botbowl-bench-entry" and '@kbench.task(name="botbowl-bench-entry",' in community.render(old)
+    finally:
+        db.init(current)
