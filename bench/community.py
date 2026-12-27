@@ -338,10 +338,12 @@ class KaggleSource:
             raise NotReadable(text[:300])
         raise e
 
-    def output(self, notebook: str, version: int, dest: str) -> Optional[List[str]]:
-        """The files of one version's output, downloaded under ``dest``; None if there is no such version."""
+    def output(self, notebook: str, version: Optional[int], dest: str) -> Optional[List[str]]:
+        """The files of one version's output, downloaded under ``dest``; None if there is no such version. Without a
+        version, the output of the notebook's latest run. ``kaggle benchmarks tasks run`` runs a version again without
+        making a new one, and Kaggle then keeps showing the version's own, first run under its number."""
         try:
-            self.api.kernels_output(f"{notebook}/{version}", dest, quiet=True, page_size=200)
+            self.api.kernels_output(f"{notebook}/{version}" if version else notebook, dest, quiet=True, page_size=200)
         except Exception as e:
             return self._missing(e)
         return [os.path.join(r, f) for r, _, fs in os.walk(dest) for f in fs]
@@ -495,17 +497,30 @@ def verify(entry_id: str, source=None, league: Optional[set] = None) -> dict:
         versions = [s["version"] for s in seen]
         checks.add("Notebook versions found on Kaggle", bool(seen),
                    f"versions {', '.join(map(str, versions)) or 'none'} of {entry['notebook']}")
+        rerun = False
+        if counted is None and versions:
+            # the run was started with `kaggle benchmarks tasks run`, so it is no version's own (KaggleSource.output)
+            dest = os.path.join(work, "latest")
+            os.makedirs(dest)
+            files = source.output(entry["notebook"], None, dest) or []
+            replays = _replays(files)
+            if first in {(r["match"].get("community") or {}).get("salt") for r in replays}:
+                rerun, counted, games, run = True, max(versions), replays, _run_record(files)
         if counted is None:
-            return _finish(entry, checks, "No version of the notebook has games played with the entry's first salt. "
-                                          "Is the task published, and did it run once after registering?")
+            return _finish(entry, checks, "Neither a version of the notebook nor its latest run has games played with "
+                                          "the entry's first salt. Has its run finished, and was it the last one?")
         gaps = [v for v in range(1, max(versions) + 1) if v not in versions]
         checks.add("No notebook versions missing", not gaps, f"missing: {gaps}" if gaps else "")
-        checks.add("Counted run", True, f"version {counted}; the site handed out {len(issued)} salt(s)")
-        code_dir = os.path.join(work, f"code{counted}")
-        os.makedirs(code_dir)
-        nb = source.code(entry["notebook"], counted, code_dir)
+        checks.add("Counted run", True, f"{'latest run, ' if rerun else ''}version {counted}; "
+                                        f"the site handed out {len(issued)} salt(s)")
         expected = code_cells(render(entry))
-        same_code = nb is not None and notebook_code_cells(nb) == expected
+        same_code = True
+        # Kaggle doesn't say which version a later run used, so then every version must be the registered notebook
+        for v in versions if rerun else [counted]:
+            code_dir = os.path.join(work, f"code{v}")
+            os.makedirs(code_dir)
+            nb = source.code(entry["notebook"], v, code_dir)
+            same_code = same_code and nb is not None and notebook_code_cells(nb) == expected
         checks.add("Notebook is the registered one, unchanged", same_code,
                    "" if same_code else "its code cells differ from the notebook the site gave out")
         state = (run or {}).get("state")

@@ -38,8 +38,8 @@ kaggle benchmarks quota</pre>
 </ul>
 <p>Follow it with these. The 10 games took our example bot 50 minutes. With a model on your side, expect one to several hours.{% if own_models %} One game with Qwen3-4B on Kaggle's GPUs took 42 minutes, so plan for about 7 hours of your 30 free GPU hours a week.{% endif %}</p>
 <pre class="cm-code">kaggle benchmarks tasks status botbowl-YOUR-ENTRY
-kaggle benchmarks tasks logs botbowl-YOUR-ENTRY</pre>
-<p><b>Only the first run that starts playing counts.</b> At its start the notebook asks this site for a number that sets the dice. We count every request, so nobody can run ten times and keep the best.</p>
+kaggle benchmarks tasks log botbowl-YOUR-ENTRY</pre>
+<p><b>Only the first run that starts playing counts.</b> At its start the notebook asks this site for a number that sets the dice. We count every request, so nobody can run ten times and keep the best. Don't start another run afterwards: Kaggle only shows us the latest one, so it would hide your games.</p>
 
 <h2>5. Publish it and send us the address</h2>
 <pre class="cm-code">kaggle benchmarks tasks publish botbowl-YOUR-ENTRY
@@ -56,7 +56,7 @@ kaggle kernels list --mine --sort-by dateRun</pre>
     <tr><td>The run stopped before the first game</td><td>Nothing is lost. Read the log, fix the cause (often the wrong model or an empty quota) and run it again.</td></tr>
     <tr><td>The run stopped in the middle of its games</td><td>That was the entry's one run. Register again under a new name. Each Kaggle account can register {{ per_day }} entries a day.</td></tr>
     <tr><td>"We can't read that notebook"</td><td>Publish the task and check the address, then send it again. Your run still counts.</td></tr>
-    <tr><td>"No version of the notebook has games played with the entry's first salt"</td><td>Check that you sent this entry's notebook and that its run has finished, then send it again.</td></tr>
+    <tr><td>"Neither a version of the notebook nor its latest run has games played with the entry's first salt"</td><td>Check that you sent this entry's notebook and that its run has finished, then send it again. If you started another run after it, its games can't be read any more: register again.</td></tr>
     <tr><td>"Notebook is the registered one, unchanged" failed</td><td>The file was edited. Register again and push the new file as it is.</td></tr>
     <tr><td>"Kaggle recorded a completed run of the entry task" failed</td><td>Check that the run finished, and that you pushed the file under the task name on your entry's page.</td></tr>
   </tbody>

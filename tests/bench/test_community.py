@@ -61,18 +61,21 @@ def test_replaying_the_recorded_actions_confirms_the_score(tmp_path, monkeypatch
 
 # ---- the whole flow, with Kaggle faked ---------------------------------------------------------------------
 class FakeKaggle:
-    """Kaggle's copies of an entrant's notebook versions: {version: (code cells, output dir)}."""
+    """Kaggle's copies of an entrant's notebook versions: {version: (code cells, output dir)}. ``rerun`` is the output
+    of a later run started with `kaggle benchmarks tasks run`, which has no version of its own."""
 
     def __init__(self):
         self.versions = {}
+        self.rerun = None
 
     def add(self, cells, files_dir):
         self.versions[len(self.versions) + 1] = (cells, files_dir)
 
     def output(self, notebook, version, dest):
-        if version not in self.versions:
+        if version is not None and version not in self.versions:
             return None
-        shutil.copytree(self.versions[version][1], dest, dirs_exist_ok=True)
+        files = self.versions[version or max(self.versions)][1] if version or not self.rerun else self.rerun
+        shutil.copytree(files, dest, dirs_exist_ok=True)
         return [os.path.join(r, f) for r, _, fs in os.walk(dest) for f in fs]
 
     def code(self, notebook, version, dest):
@@ -134,12 +137,21 @@ def test_a_genuine_entry_is_verified_and_rated_apart(site, tmp_path, monkeypatch
     empty = tmp_path / "push-run"      # the run Kaggle makes on push, with its default model: stops at once
     empty.mkdir()
     fake.add(notebook_cells(c, entry), empty)
-    fake.add(notebook_cells(c, entry), run_entry(tmp_path, entry, salt))
+    fake.rerun = run_entry(tmp_path, entry, salt)       # then the entrant runs the same version with their model
     monkeypatch.setenv("DATA_DIR", data_dir)
+    # Kaggle doesn't say which version that run used, so an edited one next to it is enough to turn it down
+    edited = FakeKaggle()
+    edited.add(["print('edited')"], empty)
+    edited.add(notebook_cells(c, entry), empty)
+    edited.rerun = fake.rerun
+    submit(c, entry)
+    result = community.verify(entry["id"], source=edited, league=set(OPPONENTS))
+    assert [x["check"] for x in json.loads(result["checks"]) if not x["ok"]] == [
+        "Notebook is the registered one, unchanged"]
     submit(c, entry)
     result = community.verify(entry["id"], source=fake, league=set(OPPONENTS))
     assert result["status"] == "verified", [x for x in json.loads(result["checks"]) if not x["ok"]]
-    assert result["version"] == 2
+    assert result["version"] == 1
     page = c.get(f"/api/community/entries/{entry['id']}").json
     assert page["strategy"] == entry["strategy"] and len(page["game_list"]) == 10
     assert page["rating"]["played"] == 10 and page["rating"]["gain"] is None    # acme/model isn't in the league
