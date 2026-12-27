@@ -3,7 +3,7 @@ name: Kaggle new models
 # Checks every three hours whether a model's games are unfinished, however its run was started, or Kaggle offers a
 # model the benchmark doesn't have yet, and runs it (10 games in all) when the free quota allows: see
 # bench/kaggle_auto.py for the limits. It first uploads finished runs' games, so that none is played twice when kaggle-sync.yml is late. A model
-# that would cost too much, or keeps failing, is parked in a GitHub issue instead.
+# that would cost too much, or keeps failing, is parked and the job fails, which GitHub emails.
 #
 # Off until the repository variable KAGGLE_AUTO_ADD is set to "on" (Settings > Secrets and variables > Actions >
 # Variables). "Run workflow" does a real run; with "Only show what it would do" ticked it costs nothing. Optional
@@ -20,7 +20,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 concurrency: kaggle     # never alongside a run started with kaggle.yml
 
@@ -36,7 +35,6 @@ jobs:
       MAX_MODEL_USD: ${{ vars.MAX_MODEL_USD }}
       MIN_DAILY: ${{ vars.MIN_DAILY }}
       MIN_MONTHLY: ${{ vars.MIN_MONTHLY }}
-      GH_TOKEN: ${{ github.token }}
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-python@v5
@@ -60,20 +58,8 @@ jobs:
       if: env.action == 'run' && env.DRY_RUN != 'true'
       run: |
         kaggle benchmarks tasks run botbowl-bench -m "$slug"
-        title="Kaggle: $model joined BotBowl Bench"
-        if [ -z "$(gh issue list --state all --search "in:title \"$title\"" --json number --jq '.[].number')" ]; then
-          gh issue create --title "$title" --body "$(jq -r .summary decision.json)
-
-        Its games appear on https://botbowlbench.com/kaggle as each run ends. This issue is only a notice: close it when you like.
-        Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-        fi
-    - name: Park the model in an issue
+    - name: Report a parked model
       if: env.action == 'park' && env.DRY_RUN != 'true'
-      run: |
-        title="Kaggle: $model is parked"
-        if [ -z "$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[].number')" ]; then
-          gh issue create --title "$title" --body "$(jq -r .summary decision.json)
-
-        Nothing else is added until this is settled. To go on: add \`$model\` to \`skip\` in kaggle_task/models.json to drop it, or raise the MAX_MODEL_USD repository variable to let it finish, then close this issue.
-        Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-        fi
+      run: |     # fails, so that GitHub emails the owner: nothing else is added until this is settled
+        echo "::error::$model is parked: $(jq -r .reason decision.json). To go on, add it to skip in kaggle_task/models.json to drop it, or raise the MAX_MODEL_USD repository variable to let it finish."
+        exit 1
