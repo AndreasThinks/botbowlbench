@@ -34,6 +34,7 @@ SCRIPTED = "scripted-bot"       # botbowl's own bot: free, always available, nev
 # Cheap models from different makers, spread over the site's ratings.
 SEEDS = [SCRIPTED, "gpt-6.2-sol", "gemini-3.8-flash", "gpt-6-luna", "claude-haiku-5-5", "gpt-oss-120b"]
 OPPONENTS = 5       # as many as the site's placement
+ENTRY_OPPONENT_COST = 0.50      # a game, on average, in dollars: an entrant pays for both sides from $10 a day
 
 
 def key(model: str) -> str:
@@ -73,8 +74,18 @@ def load(turns_per_half: Optional[int] = None, more=(), path: Optional[str] = No
             and turns_per_half in (None, r["turns_per_half"])]
 
 
+def costs(results: List[dict]) -> Dict[str, float]:
+    """What each model's own calls cost in a game, on average."""
+    seen: Dict[str, List[float]] = {}
+    for r in results:
+        for side in ("home", "away"):
+            seen.setdefault(r[f"{side}_model"], []).append(r.get(f"{side}_cost") or 0)
+    return {m: sum(c) / len(c) for m, c in seen.items()}
+
+
 def opponents(model: str, results: List[dict], available=None) -> List[str]:
-    """Who ``model`` plays. ``available`` limits new opponents to the models Kaggle offers."""
+    """Who ``model`` plays. ``available`` limits new opponents to the models Kaggle offers. A community entry (its
+    :func:`entry_key` has a +) gets dearer opponents than ENTRY_OPPONENT_COST only if there are too few others."""
     model = key(model)
     offered = None if available is None else {key(m) for m in available} | {SCRIPTED}
     if model in SEEDS:
@@ -86,7 +97,12 @@ def opponents(model: str, results: List[dict], available=None) -> List[str]:
     rated = ratings.fit_ratings(results)
     ranked = sorted(rated, key=lambda m: -rated[m]["elo"]) + [s for s in SEEDS if s not in rated]
     ranked = [m for m in ranked if m != model and (offered is None or m in offered)]
-    for m in ratings.spread(ranked, OPPONENTS) + ranked:
+    dear = []
+    if "+" in model:
+        cost = costs(results)
+        dear = sorted((m for m in ranked if cost.get(m, 0) > ENTRY_OPPONENT_COST), key=lambda m: cost[m])
+        ranked = [m for m in ranked if m not in dear]
+    for m in ratings.spread(ranked, OPPONENTS) + ranked + dear:
         if len(chosen) >= OPPONENTS:
             break
         if m not in chosen:

@@ -68,6 +68,17 @@ def test_opponents_kaggle_no_longer_offers_are_not_picked(seeded):
     assert "retired" not in names and len(names) == pool.OPPONENTS
 
 
+def test_community_entries_are_spared_expensive_opponents(seeded):
+    dear = [{**g, "home_cost": 1.7 * (g["home_model"] == "dear"), "away_cost": 1.7 * (g["away_model"] == "dear")}
+            for g in run("dear", seeded)]       # it wins every game, so it is at the top
+    results = seeded + dear
+    assert "dear" in pool.opponents("new", results)
+    entry = pool.opponents("claude-haiku-5-5+notes", results)
+    assert "dear" not in entry and len(entry) == pool.OPPONENTS
+    few = pool.opponents("claude-haiku-5-5+notes", results, ["x/dear", "x/gpt-6-luna"])
+    assert set(few) == {"dear", "gpt-6-luna", pool.SCRIPTED}        # better than too few
+
+
 @pytest.mark.parametrize("name", ["anthropic/claude-opus-5@default", "claude-opus-5-default", "claude-opus-5"])
 def test_kaggles_spellings_are_one_model(name):
     assert pool.key(name) == "claude-opus-5"
