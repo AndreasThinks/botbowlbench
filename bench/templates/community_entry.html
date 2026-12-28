@@ -14,7 +14,7 @@
       <pre class="cm-code">pip install kaggle
 kaggle auth login
 kaggle benchmarks tasks push <span class="task"></span> -f <span id="file"></span></pre></li>
-    <li data-for="prompt bot+model"><b>Run it once</b> with the model you registered. Only this first run counts:
+    <li data-for="prompt bot+model"><b>Run it once</b> with the model you registered. Only this first run counts, and we can only read the task's latest run, so don't start another:
       <pre class="cm-code">kaggle benchmarks tasks run <span class="task"></span> -m <span id="model"></span> --wait</pre>
       Pushing also runs the task once with Kaggle's default model. With any model other than yours it stops before playing, at no cost. If you registered Kaggle's default model, that run is your run, and this step isn't needed.</li>
     <li data-for="bot"><b>Wait for its run.</b> Pushing the task runs it once by itself, and that run is your entry: your bot plays its 10 games. Follow it with:
