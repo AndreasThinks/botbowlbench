@@ -19,6 +19,9 @@ def cmd_serve(args):
     from waitress import serve
     from bench.web import create_app
     app = create_app(start_scheduler=not args.no_scheduler)
+    if os.environ.get("ANALYTICS_REFRESH") == "1" and os.environ.get('ANALYTICS_DIR'):
+        from bench.analytics.refresh import start_background
+        start_background()
     port = int(os.environ.get("PORT", args.port))
     print(f"BotBowl Bench listening on http://0.0.0.0:{port}", flush=True)
     serve(app, host="0.0.0.0", port=port, threads=int(os.environ.get("WEB_THREADS", 12)), ident="botbowlbench")

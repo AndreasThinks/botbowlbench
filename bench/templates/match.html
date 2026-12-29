@@ -49,6 +49,7 @@
     <div class="feed-body mc-stream" id="feed" aria-live="polite"><div class="mc-waiting" id="waiting" hidden></div></div>
   </div>
 </div>
+{% if analytics_enabled %}<section class="card analytics-drives" id="analytics-drives" aria-label="Match drive analytics" hidden><h2>Match analytics</h2><p class="muted" id="drive-summary"></p><div class="match-analytics-metrics" id="match-metrics"></div><div class="drive-track" id="drive-track" role="group" aria-label="Scoring drives; select a segment to jump to its start"></div><ul class="drive-list" id="drive-list"></ul><p class="muted">Loose-ball and unclassified phases are shown separately. Select a drive to jump to its first frame.</p></section>{% endif %}
 <div class="muted" id="board-note" style="font-size:.8rem;margin-top:6px"></div>
 <div class="card section" id="stats-card" style="display:none">
   <h2>Match stats</h2>
@@ -58,6 +59,7 @@
 {% endblock %}
 {% block scripts %}
 <script src="/bench-static/board.js"></script>
+{% if analytics_enabled %}<link rel="stylesheet" href="/bench-static/analytics.css"><script src="/bench-static/drives.js"></script>{% endif %}
 <script src="/bench-static/think.js"></script>
 <script>
 const { h, api, fmt } = BB;

@@ -6,6 +6,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app \
     DATA_DIR=/data \
+    ANALYTICS_DIR=/data/analytics \
+    ANALYTICS_REFRESH=1 \
     PORT=8080
 
 RUN apt-get update \

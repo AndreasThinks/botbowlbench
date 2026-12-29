@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Compare models · BotBowl Bench{% endblock %}
+{% block head %}<link rel="stylesheet" href="/bench-static/analytics.css">{% endblock %}
+{% block content %}
+<section class="analytics-page" aria-labelledby="compare-title">
+  <header class="analytics-heading"><div><p class="eyebrow">MATCHUP LAB</p><h1 id="compare-title">Compare models</h1><p class="secondary">Compare estimated strength, shared opponents and observed games. Estimates describe the league—not the chance of winning one match.</p></div><a class="analytics-back" href="/leaderboard">← Leaderboard</a></header>
+  <div class="analytics-controls card">
+    <label>Model A<select id="compare-a" aria-label="First model"><option value="">Choose a model</option></select></label>
+    <span class="versus" aria-hidden="true">vs</span>
+    <label>Model B<select id="compare-b" aria-label="Second model"><option value="">Choose a model</option></select></label>
+    <label class="budget-control">USD per-game budget ceiling <output id="budget-label">Any</output><input id="budget" type="range" min="0" max="0" step="any" value="0" aria-label="Maximum measured USD cost per game" disabled></label>
+  </div>
+  <div id="analytics-status" class="analytics-status" role="status" aria-live="polite">Loading the current analytics snapshot…</div>
+  <div id="compare-results" hidden>
+    <section class="card comparison-summary" aria-label="Strength estimate"><div><span class="eyebrow">ESTIMATED STRENGTH</span><strong id="strength-result">—</strong><p id="strength-note" class="muted"></p></div><div class="strength-bar" aria-hidden="true"><span id="strength-bar-fill"></span></div></section>
+    <div class="comparison-grid"><section class="card"><h2>Head-to-head</h2><p id="direct-record" class="muted"></p><p id="direct-side-record" class="muted"></p><div class="table-wrap"><table><thead><tr><th>Match</th><th>Home</th><th>Away</th><th>Score</th><th>Date</th></tr></thead><tbody id="direct-games"></tbody></table></div><p class="muted" id="direct-empty" hidden>No direct games between these models.</p></section>
+    <section class="card"><h2>Common opponents</h2><p id="common-summary" class="muted"></p><ul id="common-opponents"></ul><p id="contrast-result"></p></section></div>
+    <section class="card profile-card"><h2>Profile comparison</h2><p class="muted">Rates and counts include their denominators. Unavailable evidence is shown as such, never as zero.</p><div class="table-wrap"><table id="profile-table"><thead><tr><th>Measure</th><th id="profile-a-name">Model A</th><th id="profile-b-name">Model B</th></tr></thead><tbody id="profile-metrics"></tbody></table></div></section>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/bench-static/analytics.js"></script>{% endblock %}

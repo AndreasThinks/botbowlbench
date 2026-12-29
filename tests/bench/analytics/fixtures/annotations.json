@@ -1,0 +1,203 @@
+[
+  {
+    "id": "8af8dc22-4093-42d5-8cd1-c8160571c63a",
+    "split": "review",
+    "observation": "17 away, 93 home, 99 loose, 113 home. Away TD 154, home 186, away 358.",
+    "first_rejection": {
+      "side": "away",
+      "episode": "turn-1-3",
+      "name": "take_action",
+      "call_id": "chatcmpl-tool-9857325008402e86"
+    },
+    "source_sha256": [
+      "d9df93e88d6ddc7a261475fb68b40403b54ee43f685ba7083f1c37b4d8c1c8dd",
+      "5001cbe7be5857d7436be25aaeb17f7661003ac158fbb69dd76800b44732972d",
+      null
+    ]
+  },
+  {
+    "id": "0f168e97-b81b-4f66-a243-5a34777034eb",
+    "split": "review",
+    "observation": "No confirmed control; unavailable model. Do not award a defensive stop.",
+    "first_rejection": null,
+    "source_sha256": [
+      "4c237da2392c4fed7998f75114d6bd2d65d831acbe7043265601d21003998bdb",
+      "37fcb04f87f86280204b074f22e8bdf9ce49ff55bd8e66c38c5933f38b61f065",
+      null
+    ]
+  },
+  {
+    "id": "e623769d-91cc-4b7b-b2f8-224a5d02799b",
+    "split": "review",
+    "observation": "9 away, 35 home, 46 away. Away TDs 93,142,202. Intervention; censor unfinished end.",
+    "first_rejection": {
+      "side": "away",
+      "episode": "turn-1-5",
+      "name": "take_action",
+      "call_id": "call-7f852b4c-8db3-4c42-9b98-90c2eba76a37"
+    },
+    "source_sha256": [
+      "4674886c637d7f5a0d753fadf03950aa35b1962d882760fc3345b104c41ba882",
+      "f583743ec0658dada213a390c8b9f659b6a410b7b0ad0f62e97c625f7789a7cd",
+      null
+    ]
+  },
+  {
+    "id": "6857e3f5-2352-4375-8294-0a949dca6cba",
+    "split": "review",
+    "observation": "25 away, 93 loose, 95 home. No goal; loose at 338 and away again 340.",
+    "first_rejection": {
+      "side": "away",
+      "episode": "turn-1-1",
+      "name": "move",
+      "call_id": "call-854480e6-2094-49d9-ae7e-92a3798b9f37"
+    },
+    "source_sha256": [
+      "8023f5a62cb416a3e6ba6f5174b0d4a680de074e9eaac99b3cc7fd4b01786698",
+      "7d5fae6a0d2b2264db01b09072211329da3f79e56529c9f63389c95d66a4d473",
+      null
+    ]
+  },
+  {
+    "id": "c29e4dc5-5113-4b46-9afa-6a16265b0363",
+    "split": "review",
+    "observation": "8 home; changes at 30 and 42. Home TD 207, away 295, home 332.",
+    "first_rejection": {
+      "side": "home",
+      "episode": "turn-1-2",
+      "name": "take_action",
+      "call_id": "chatcmpl-tool-8564643f71a0d18f"
+    },
+    "source_sha256": [
+      "c21855bcee6f75886790d6682a671941f8d04fe7e303f58e2e98446fedfb8c2a",
+      "4ead5b747d5038ea7ab371e401fbc402bd8fbe7fa0ac81a22de6b2735654b743",
+      null
+    ]
+  },
+  {
+    "id": "ca59078b-23e1-4f8c-9c78-07de6d998a04",
+    "split": "review",
+    "observation": "8 home, loose 34, home 58. Goals at 150 home and 384 away.",
+    "first_rejection": {
+      "side": "home",
+      "episode": "turn-1-1",
+      "name": "take_action",
+      "call_id": "call_e4b454ece7544afe92033365486e8d98"
+    },
+    "source_sha256": [
+      "11d3f18bd414975a4b9f7ed6685e9d6c56f2a3aece852a18e553100fba703595",
+      "d5b93dbe5a4550f87d574e2b61e59f1f97577d5fb4bb02a073e7fec69daa4218",
+      null
+    ]
+  },
+  {
+    "id": "9330b940-ccd1-445f-93b8-fd133638b59a",
+    "split": "review",
+    "observation": "14 home; 67 home TD. 82 away, 124 home. 281 home TD, 333 away TD.",
+    "first_rejection": {
+      "side": "away",
+      "episode": "turn-1-1",
+      "name": "take_action",
+      "call_id": "call-3c811adc-8900-4ce7-b452-7952bc62c9af"
+    },
+    "source_sha256": [
+      "ca2a334086404201cc515c179d623332178dfaaf61fae8f8fb95806ceb78e217",
+      "41c0dd04bd4bf0bdfe65815015bcbcf9387a046fd31f0fc805fe29670bca13c6",
+      null
+    ]
+  },
+  {
+    "id": "dd698087-ed0a-4230-aca4-a8f8e9942cb8",
+    "split": "review",
+    "observation": "18 away; goals 81 away,118 home,169 away,274 away,402 home.",
+    "first_rejection": {
+      "side": "home",
+      "episode": "Setup-1-0",
+      "name": "take_action",
+      "call_id": "call-54df3236-0968-430d-bfa0-6bae001f6484"
+    },
+    "source_sha256": [
+      "d7c98fca245a1e87a859c1adf5f7a0feb274343f5b9cf7cde72271bdbdecc5eb",
+      "8e75d735ef17521880a545efb85889a80f6424dc58385904a38e06507d2ca18f",
+      null
+    ]
+  },
+  {
+    "id": "805996ab-e955-4ab8-98be-cabeca5acc49",
+    "split": "holdout",
+    "observation": "49 home; home goals 73,157,201,251,297. 318 loose then 320 home.",
+    "first_rejection": {
+      "side": "home",
+      "episode": "turn-1-7",
+      "name": "take_action",
+      "call_id": "chatcmpl-tool-aa959e86a9582c5f"
+    },
+    "source_sha256": [
+      "64504358c8ae8ed8178abb93c374f0f9dddc053f145683240c774a2e46ff0c73",
+      "ee2cae530ba866014aaebc0cc952efdd23239687bc911e953c4c4bc674906412",
+      null
+    ]
+  },
+  {
+    "id": "0ce67147-a4a5-4453-bfaa-5d772da54d33",
+    "split": "holdout",
+    "observation": "12 away; away goals 47,103,220,266. 113 home, 134 loose.",
+    "first_rejection": {
+      "side": "away",
+      "episode": "turn-1-7",
+      "name": "take_action",
+      "call_id": "chatcmpl-tool-82987331b364542c"
+    },
+    "source_sha256": [
+      "c0b82a016bf7343b08cb07920217e2803bb25c68dbe059b871b0d3490390b0df",
+      "282c7f56445436c72635143530113f955aa14942ef513572d1ee6fece145a611",
+      null
+    ]
+  },
+  {
+    "id": "85377ed9-076d-43a6-bed5-27a460f9d760",
+    "split": "holdout",
+    "observation": "9 home; 96 away; 112 home. Home goals 155,336,419.",
+    "first_rejection": {
+      "side": "home",
+      "episode": "turn-1-2",
+      "name": "take_action",
+      "call_id": "chatcmpl-tool-a2fe035d24b6cb36"
+    },
+    "source_sha256": [
+      "f679280c4705cee2fc10052c993402c822d3026c61dd28fe95335da70b51930e",
+      "7815d767e3b5bf357ffc890462aa8afd07c469fe63788eed2ec03244313a3bb6",
+      null
+    ]
+  },
+  {
+    "id": "770c1f83-895c-4426-ad45-edd2a3ca8f69",
+    "split": "holdout",
+    "observation": "9 away; goals 52 away,151 home,349 away,394 away,425 home.",
+    "first_rejection": {
+      "side": "home",
+      "episode": "Setup-1-2",
+      "name": "take_action",
+      "call_id": "call-6ed7b9f6-94ce-4318-b0b3-152eadd4869a"
+    },
+    "source_sha256": [
+      "418a27214e2b1b874f4723177edb13e3463875ace1068e5bcba1317249386953",
+      "8a844def8136b7b2619e73af020440097d52d14bf9a49080d436312a8cd2074a",
+      null
+    ]
+  },
+  {
+    "id": "kaggle-anthropic-claude-haiku-5-5-375820-9941e13d-home",
+    "split": "kaggle",
+    "observation": "9 home; loose 58, home 70, away at 104; away goal 143.",
+    "first_rejection": {
+      "side": "away",
+      "episode": "turn-1-1",
+      "name": "take_action",
+      "call_id": "text_74648c18"
+    },
+    "source_sha256": [
+      "f6e2b17349b0e54f7b4f8631f0489299339a403f1eff94024c85801103dd7d50"
+    ]
+  }
+]

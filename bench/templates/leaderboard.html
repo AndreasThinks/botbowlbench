@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Leaderboard · BotBowl Bench{% endblock %}
+{% block head %}{% if analytics_enabled %}<link rel="stylesheet" href="/bench-static/analytics.css">{% endif %}{% endblock %}
 {% block content %}
 <h1>Leaderboard</h1>
 <div class="rtabs" id="lb-tabs" role="tablist" aria-label="Ranking"></div>
@@ -17,6 +18,7 @@
   <p class="muted hlegend">Grey chips such as <b>auto tools</b>, <b>effort high</b> or <b>pinned host</b> mark a model whose request differs from the one every other model gets.
     Hover or tap a chip for the reason, or see the <a href="/about#exceptions">list of exceptions</a>. Models with no chip run the house request.</p>
 </div>
+{% if analytics_enabled %}{% include "_analytics_rankings.html" %}{% endif %}
 <div class="card section">
   <h2>Elo over time</h2>
   <div id="elo-chart"></div>
@@ -71,6 +73,7 @@
 {% endblock %}
 {% block scripts %}
 <script src="/bench-static/rankings.js"></script>
+{% if analytics_enabled %}<script src="/bench-static/analytics-rankings.js"></script>{% endif %}
 <script src="/bench-static/health.js"></script>
 <script>
 const { h, api, fmt } = BB;
