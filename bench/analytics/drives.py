@@ -74,7 +74,8 @@ def build_drives(frames, match=None):
             elif current is not None and drive_key is not None and current.get("drive_key") is not None and drive_key != current["drive_key"]:
                 finish(last["index"], "drive_reset")
 
-        if current is None and not changed_score and drive_key is not None and drive_key != blocked_drive_key:
+        if (current is None and not changed_score and f.get('phase') != 'over'
+                and drive_key is not None and drive_key != blocked_drive_key):
             drive_number += 1
             current = {"start": idx, "end": idx, "side": receiver, "half": half,
                        "reason": "open", "resolved": False, "sequence": drive_number,

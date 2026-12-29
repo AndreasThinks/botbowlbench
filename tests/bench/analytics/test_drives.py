@@ -160,6 +160,8 @@ def test_score_change_is_credited_once_and_does_not_create_a_phantom_drive():
             "progress": {"home": 1.0},
         },
     ]
+    # Final whistle can retain both the old receiver and the scoring carrier.
+    fs.append(dict(fs[-1], index=3, phase='over'))
     drives = build_drives(fs, {"home_score": 1, "away_score": 0})["drives"]
     assert len(drives) == 1
     assert drives[0]["start"] == 0
