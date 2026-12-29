@@ -13,7 +13,13 @@ def test_read_only(tmp_path, monkeypatch):
     store.put(db, "main", "overall", "rankings", "", {"models": []})
     store.finish(
         db,
-        dict(id="a" * 64, cutoff="2026-01-01", versions={}, protocol="1.7", counts={"main": {"overall": 0}}),
+        dict(
+            id="a" * 64,
+            cutoff="2026-01-01",
+            versions={},
+            protocol="1.7",
+            counts={"main": {"overall": 0}},
+        ),
     )
     db.close()
     store.publish(tmp_path)

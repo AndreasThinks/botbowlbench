@@ -47,7 +47,9 @@ def check(m, root):
             if (
                 n
                 and n == m.get("frames", n)
-                and all(state[s + "_team"]["state"]["score"] == m[s + "_score"] for s in ("home", "away"))
+                and all(
+                    state[s + "_team"]["state"]["score"] == m[s + "_score"] for s in ("home", "away")
+                )
             ):
                 row["frames"] = "ok"
             else:

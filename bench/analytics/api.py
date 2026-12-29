@@ -62,7 +62,11 @@ def install(app):
     def analytics(kind, key=""):
         pool = request.args.get("pool", "main")
         view = request.args.get("view", "overall")
-        if pool not in ("main", "kaggle") or view not in VIEWS or (pool == "kaggle" and view != "overall"):
+        if (
+            pool not in ("main", "kaggle")
+            or view not in VIEWS
+            or (pool == "kaggle" and view != "overall")
+        ):
             abort(400)
         if kind not in ("manifest", "rankings", "models", "matches", "compare", "export"):
             abort(404)

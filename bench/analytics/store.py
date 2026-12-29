@@ -6,7 +6,6 @@ import re
 import shutil
 import sqlite3
 from contextlib import closing, contextmanager
-from pathlib import Path
 
 
 def dump(obj):
@@ -98,7 +97,9 @@ def point(out, key):
 def publish(out):
     with reader(out, staged=True) as db:
         key = metadata(db)["id"]
-        if not re.fullmatch("[0-9a-f]{64}", key) or db.execute("PRAGMA quick_check").fetchone() != ("ok",):
+        if not re.fullmatch("[0-9a-f]{64}", key) or db.execute("PRAGMA quick_check").fetchone() != (
+            "ok",
+        ):
             raise ValueError("invalid snapshot")
     old = current(out) if (out / "CURRENT").exists() else None
     os.replace(out / "stage.sqlite", out / (key + ".sqlite"))

@@ -31,16 +31,22 @@ def _progress(side, x, bounds, board=None):
         toward_left = side == "home"
     return max(0.0, min(1.0, (hi - x) / (hi - lo) if toward_left else (x - lo) / (hi - lo)))
 
+
 def _direction(side, board):
     xs = {"HOME_TOUCHDOWN": [], "AWAY_TOUCHDOWN": []}
     for row in board:
         for x, tile in enumerate(row):
             if tile in xs:
                 xs[tile].append(x)
-    own, target = xs["HOME_TOUCHDOWN" if side == "home" else "AWAY_TOUCHDOWN"], xs["AWAY_TOUCHDOWN" if side == "home" else "HOME_TOUCHDOWN"]
+    own, target = (
+        xs["HOME_TOUCHDOWN" if side == "home" else "AWAY_TOUCHDOWN"],
+        xs["AWAY_TOUCHDOWN" if side == "home" else "HOME_TOUCHDOWN"],
+    )
     if own and target and sum(own) != sum(target):
         return "left" if sum(target) < sum(own) else "right"
     return "left" if side == "home" else "right"
+
+
 def decode_frame(frame, index=0):
     """Normalize one game JSON snapshot; unknown fields remain explicitly unknown."""
     state = frame.get("state") or {}
@@ -49,8 +55,12 @@ def decode_frame(frame, index=0):
     board = (state.get("pitch") or {}).get("board") or []
     height = len(board)
     width = max((len(row) for row in board), default=0)
-    bounds = {"min_x": 1 if width > 2 else 0, "max_x": width - 2 if width > 2 else max(0, width - 1),
-              "min_y": 1 if height > 2 else 0, "max_y": height - 2 if height > 2 else max(0, height - 1)}
+    bounds = {
+        "min_x": 1 if width > 2 else 0,
+        "max_x": width - 2 if width > 2 else max(0, width - 1),
+        "min_y": 1 if height > 2 else 0,
+        "max_y": height - 2 if height > 2 else max(0, height - 1),
+    }
     players = {}
     for side, team in teams.items():
         for pid, player in (team.get("players_by_id") or {}).items():
@@ -69,14 +79,27 @@ def decode_frame(frame, index=0):
         if ball.get("is_carried"):
             reported_carried = True
             # Engine snapshots can mark a carried ball on_ground too. Match location to player.
-            carrier = next((dict(v, player_id=pid) for pid, v in players.items()
-                            if v["x"] == pos.get("x") and v["y"] == pos.get("y")), None)
+            carrier = next(
+                (
+                    dict(v, player_id=pid)
+                    for pid, v in players.items()
+                    if v["x"] == pos.get("x") and v["y"] == pos.get("y")
+                ),
+                None,
+            )
             break
     score = {s: (teams[s].get("state") or {}).get("score") for s in teams}
-    progress = {s: _progress(s, carrier["x"], bounds, board) if carrier and carrier["side"] == s else None for s in teams}
+    progress = {
+        s: _progress(s, carrier["x"], bounds, board) if carrier and carrier["side"] == s else None
+        for s in teams
+    }
     receiver_id = state.get("receiving_this_drive")
     receiver = _side_for(receiver_id, ids)
-    drive_key = [state.get("half"), state.get("kicking_this_drive"), receiver_id] if state.get("kicking_this_drive") and receiver_id else None
+    drive_key = (
+        [state.get("half"), state.get("kicking_this_drive"), receiver_id]
+        if state.get("kicking_this_drive") and receiver_id
+        else None
+    )
     report_types = [r.get("outcome_type") for r in state.get("reports") or [] if isinstance(r, dict)]
     if state.get("game_over"):
         phase = "over"
@@ -88,14 +111,28 @@ def decode_frame(frame, index=0):
         phase = "loose_ball"
     else:
         phase = "play"
-    return {"index": index, "half": state.get("half"), "round": state.get("round"),
-            "active_team": _side_for(state.get("current_team_id"), ids), "team_turn": {s: (teams[s].get("state") or {}).get("turn") for s in teams},
-            "score": score, "phase": phase, "pitch_bounds": bounds,
-            "team_ids": ids, "team_direction": {s: _direction(s, board) for s in teams},
-            "receiver": receiver, "receiver_id": receiver_id,
-            "drive_key": drive_key, "carrier": carrier, "carrier_ambiguous": reported_carried and carrier is None,
-            "ball": ball_pos, "loose_ball": bool(balls) and carrier is None and not reported_carried,
-            "progress": progress, "reports": state.get("reports") or [], "raw": frame}
+    return {
+        "index": index,
+        "half": state.get("half"),
+        "round": state.get("round"),
+        "active_team": _side_for(state.get("current_team_id"), ids),
+        "team_turn": {s: (teams[s].get("state") or {}).get("turn") for s in teams},
+        "score": score,
+        "phase": phase,
+        "pitch_bounds": bounds,
+        "team_ids": ids,
+        "team_direction": {s: _direction(s, board) for s in teams},
+        "receiver": receiver,
+        "receiver_id": receiver_id,
+        "drive_key": drive_key,
+        "carrier": carrier,
+        "carrier_ambiguous": reported_carried and carrier is None,
+        "ball": ball_pos,
+        "loose_ball": bool(balls) and carrier is None and not reported_carried,
+        "progress": progress,
+        "reports": state.get("reports") or [],
+        "raw": frame,
+    }
 
 
 def decode_frames(frames):

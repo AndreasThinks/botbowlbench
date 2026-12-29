@@ -151,13 +151,18 @@ def analyse(records, match):
     luck_keys = ("avg_risky_success", "safe_first_rate", "risk_taking", "turnovers")
     outcome_rows = [r for r in records if r.get("type") == "action_outcome"]
     observed_rolls = sum(
-        any(k in r for k in ("roll", "rolls", "dice", "dice_result", "actual_success")) for r in outcome_rows
+        any(k in r for k in ("roll", "rolls", "dice", "dice_result", "actual_success"))
+        for r in outcome_rows
     )
     expected_estimates = sum(
         1
         for r in actions
-        if isinstance(r.get("success_probability", r.get("success_est", r.get("probability"))), (int, float))
-        and not isinstance(r.get("success_probability", r.get("success_est", r.get("probability"))), bool)
+        if isinstance(
+            r.get("success_probability", r.get("success_est", r.get("probability"))), (int, float)
+        )
+        and not isinstance(
+            r.get("success_probability", r.get("success_est", r.get("probability"))), bool
+        )
     )
     by_side = {}
     for side in ("home", "away"):

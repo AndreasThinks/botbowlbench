@@ -15,7 +15,14 @@ def test_passive_observation_does_not_end_episode_and_reflection_is_separate():
                 }
             },
         },
-        {"type": "tool", "side": "home", "episode": "turn", "call_id": "a", "ok": False, "error": "invalid"},
+        {
+            "type": "tool",
+            "side": "home",
+            "episode": "turn",
+            "call_id": "a",
+            "ok": False,
+            "error": "invalid",
+        },
         {
             "type": "llm_call",
             "side": "home",

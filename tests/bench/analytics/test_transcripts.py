@@ -56,7 +56,14 @@ def test_call_tool_join_and_recovery_rates():
             "activation": "p1",
             "success_probability": 0.9,
         },
-        {"type": "action_outcome", "side": "home", "half": 1, "turn": 1, "activation": "p1", "ok": False},
+        {
+            "type": "action_outcome",
+            "side": "home",
+            "half": 1,
+            "turn": 1,
+            "activation": "p1",
+            "ok": False,
+        },
     ]
     out = analyse(records, match)
     assert out["home"]["valid_tool_rate"]["num"] == 1
@@ -83,7 +90,14 @@ def test_empty_evidence_is_missing_not_zero_score():
 
 def test_engine_turnover_event_is_joined_but_not_mislabeled_as_action_success():
     records = [
-        {"type": "action", "side": "home", "half": 2, "turn": 7, "activation": 3, "action": "START_MOVE"},
+        {
+            "type": "action",
+            "side": "home",
+            "half": 2,
+            "turn": 7,
+            "activation": 3,
+            "action": "START_MOVE",
+        },
         {
             "type": "action",
             "side": "home",

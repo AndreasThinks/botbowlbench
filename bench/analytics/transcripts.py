@@ -7,25 +7,78 @@ from bench.analytics.tools import analyse as analyse_tools, compact_record
 
 
 DEFINITIONS = {
-    "valid_tool_rate": "Accepted executed gameplay tools divided by executed gameplay tools with resolved results; interventions and reflection tools are excluded.",
-    "clean_reply_rate": "Completed gameplay replies with at least one tool and all resolved tools accepted, divided by completed gameplay replies; no-tool and length-cut replies count in the denominator, unresolved batches and transport/harness failures do not.",
-    "immediate_recovery": "Rejection episodes whose first subsequent actionable model attempt in the same team turn is accepted, divided by episodes with an observable next actionable attempt.",
-    "repeated_error": "Observed next actionable attempts that repeat the normalized rejected action and error class, divided by observed next attempts that are rejected and classifiable.",
-    "unresolved_at_turn_end": "Rejection episodes ending without a new actionable model attempt, divided by rejection episodes with complete turn evidence.",
-    "risk_order_v2": "Concordant unequal-probability action pairs (earlier action has higher pre-action success estimate) divided by all unequal-probability pairs within a side's same team turn; ties are excluded.",
-    "risk_informative_pairs": "Count of within-team-turn action pairs with unequal pre-action success estimates; tied pairs are excluded.",
-    "risk_ties": "Count of within-team-turn action pairs with equal pre-action success estimates, reported separately from informative pairs.",
+    "valid_tool_rate": (
+        'Accepted executed gameplay tools divided by executed gameplay tools with resolved '
+        'results; interventions and reflection tools are excluded.'
+    ),
+    "clean_reply_rate": (
+        'Completed gameplay replies with at least one tool and all resolved tools accepted, '
+        'divided by completed gameplay replies; no-tool and length-cut replies count in the '
+        'denominator, unresolved batches and transport/harness failures do not.'
+    ),
+    "immediate_recovery": (
+        'Rejection episodes whose first subsequent actionable model attempt in the same team turn '
+        'is accepted, divided by episodes with an observable next actionable attempt.'
+    ),
+    "repeated_error": (
+        'Observed next actionable attempts that repeat the normalized rejected action and error '
+        'class, divided by observed next attempts that are rejected and classifiable.'
+    ),
+    "unresolved_at_turn_end": (
+        'Rejection episodes ending without a new actionable model attempt, divided by rejection '
+        'episodes with complete turn evidence.'
+    ),
+    "risk_order_v2": (
+        'Concordant unequal-probability action pairs (earlier action has higher pre-action '
+        "success estimate) divided by all unequal-probability pairs within a side's same team "
+        'turn; ties are excluded.'
+    ),
+    "risk_informative_pairs": (
+        'Count of within-team-turn action pairs with unequal pre-action success estimates; tied '
+        'pairs are excluded.'
+    ),
+    "risk_ties": (
+        'Count of within-team-turn action pairs with equal pre-action success estimates, reported '
+        'separately from informative pairs.'
+    ),
     "risk_contributing_turns": "Count of side/half/team-turn groups containing at least one unequal-probability pair.",
-    "risk_concordant_pairs": "Count of unequal-probability pairs ordered with the higher estimated success probability first.",
-    "risk_discordant_pairs": "Count of unequal-probability pairs where the lower estimated success probability came first.",
-    "cross_activation_sensitivity": "Risk ordering rate restricted to pairs from different activation identifiers; this is a sensitivity view, not an independence claim.",
+    "risk_concordant_pairs": (
+        'Count of unequal-probability pairs ordered with the higher estimated success probability '
+        'first.'
+    ),
+    "risk_discordant_pairs": (
+        'Count of unequal-probability pairs where the lower estimated success probability came '
+        'first.'
+    ),
+    "cross_activation_sensitivity": (
+        'Risk ordering rate restricted to pairs from different activation identifiers; this is a '
+        'sensitivity view, not an independence claim.'
+    ),
     "cross_activation_pairs": "Count of cross-activation comparisons, including ties.",
-    "turnover_cost": "Stored side turnover count shown as a companion count; it is not subtracted from or folded into risk_order_v2.",
-    "safe_first_rate": "Unmodified historical per-side stored safe_first_rate; its source denominator is not present in the match aggregate.",
-    "final_turn_desperation": "Within-turn risk ordering for actions with a known negative side-relative score difference and at most one remaining turn; unknown-context actions are excluded.",
-    "normal_play": "Within-turn risk ordering for actions with known score difference and remaining turns that do not meet the final-turn desperation condition.",
-    "context_unknown_actions": "Count of eligible action estimates lacking known score difference or remaining turns; no context is imputed.",
-    "action_outcome_rate": "Explicit Boolean action outcomes only; engine turnover/touchdown flags are not treated as success/failure probabilities.",
+    "turnover_cost": (
+        'Stored side turnover count shown as a companion count; it is not subtracted from or '
+        'folded into risk_order_v2.'
+    ),
+    "safe_first_rate": (
+        'Unmodified historical per-side stored safe_first_rate; its source denominator is not '
+        'present in the match aggregate.'
+    ),
+    "final_turn_desperation": (
+        'Within-turn risk ordering for actions with a known negative side-relative score '
+        'difference and at most one remaining turn; unknown-context actions are excluded.'
+    ),
+    "normal_play": (
+        'Within-turn risk ordering for actions with known score difference and remaining turns '
+        'that do not meet the final-turn desperation condition.'
+    ),
+    "context_unknown_actions": (
+        'Count of eligible action estimates lacking known score difference or remaining turns; no '
+        'context is imputed.'
+    ),
+    "action_outcome_rate": (
+        'Explicit Boolean action outcomes only; engine turnover/touchdown flags are not treated '
+        'as success/failure probabilities.'
+    ),
     "engine_outcome_events": "Count of joined action_outcome records carrying turnover or touchdown flags.",
     "turnover_outcomes": "Count of joined engine outcome records whose turnover flag is true.",
     "touchdown_outcomes": "Count of joined engine outcome records whose touchdown flag is true.",
@@ -41,18 +94,36 @@ DEFINITIONS = {
     "reflection_only_tools": "Count of tool results in reflection-only episodes; not gameplay tools.",
     "completed_gameplay_replies": "Count of replies included in the clean-reply denominator.",
     "no_tool_replies": "Count of completed gameplay replies with no tool calls.",
-    "length_cut_replies": "Count of gameplay replies whose finish reason is length, including unresolved batches (reported, but unresolved batches are excluded from the clean-reply denominator).",
+    "length_cut_replies": (
+        'Count of gameplay replies whose finish reason is length, including unresolved batches '
+        '(reported, but unresolved batches are excluded from the clean-reply denominator).'
+    ),
     "unresolved_batches": "Count of gameplay replies with at least one tool call lacking a joined tool result.",
     "unexecuted_batch_tail_calls": "Unmatched tool calls in a reply where another call in that same reply did execute.",
     "transport_errors": "Count of transcript LLM transport-error records or replies explicitly marked transport_error.",
-    "harness_substitutions": "Count of replies explicitly marked as harness substitutions or side-scoped harness-error records.",
+    "harness_substitutions": (
+        'Count of replies explicitly marked as harness substitutions or side-scoped harness-error '
+        'records.'
+    ),
     "reflection_only_replies": "Count of LLM replies in reflection-only episodes; excluded from gameplay reply rates.",
-    "rejection_episodes": "Consecutive rejected actionable attempts until acceptance, intervention, or team-turn boundary; batch calls are one run, not feedback retries.",
-    "reflection_only_call_events": "Count of tool calls issued in reflection-only episodes; excluded from gameplay call counts.",
-    "unmatched_calls": "Count of model tool calls with no joined tool result at transcript end, excluding reflection-only calls.",
+    "rejection_episodes": (
+        'Consecutive rejected actionable attempts until acceptance, intervention, or team-turn '
+        'boundary; batch calls are one run, not feedback retries.'
+    ),
+    "reflection_only_call_events": (
+        'Count of tool calls issued in reflection-only episodes; excluded from gameplay call '
+        'counts.'
+    ),
+    "unmatched_calls": (
+        'Count of model tool calls with no joined tool result at transcript end, excluding '
+        'reflection-only calls.'
+    ),
     "unmatched_tool_results": "Count of tool results with no preceding matching call by side, episode, and call ID.",
     "harness_errors": "Count of transcript records explicitly marked as harness errors.",
-    "tool_count_reconciliation": "Terminal driver tool-call count minus joined gameplay tool results; nonzero differences remain partial when unmatched calls explain the gap.",
+    "tool_count_reconciliation": (
+        'Terminal driver tool-call count minus joined gameplay tool results; nonzero differences '
+        'remain partial when unmatched calls explain the gap.'
+    ),
 }
 
 

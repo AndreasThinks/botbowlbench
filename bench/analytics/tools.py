@@ -14,7 +14,9 @@ def _calls(record):
 
 
 def _error_class(record):
-    text = str(record.get("error_class") or record.get("error") or record.get("result") or "unknown").lower()
+    text = str(
+        record.get("error_class") or record.get("error") or record.get("result") or "unknown"
+    ).lower()
     return re.sub(r"[^a-z#]+", "_", re.sub(r"\b\d+\b", "#", text)).strip("_")[:80] or "unknown"
 
 
@@ -134,7 +136,9 @@ def _arg_key(call):
             args = json.loads(args)
     except (TypeError, ValueError):
         pass
-    return fn.get("name", "unknown"), json.dumps(args, sort_keys=True, separators=(",", ":"), default=str)
+    return fn.get("name", "unknown"), json.dumps(
+        args, sort_keys=True, separators=(",", ":"), default=str
+    )
 
 
 def _actionable(call):
@@ -248,7 +252,9 @@ def analyse(records, match):
         for attempt in attempts:
             entry = attempt["entry"]
             attempt_groups[(entry["episode"], entry["turn"])].append(attempt)
-        attempt_indices = {key: [a["entry"]["index"] for a in group] for key, group in attempt_groups.items()}
+        attempt_indices = {
+            key: [a["entry"]["index"] for a in group] for key, group in attempt_groups.items()
+        }
         recovery_num = recovery_den = repeated_num = repeated_den = unresolved_num = unresolved_den = 0
         for rejection_run in episodes:
             first = rejection_run[0]
@@ -299,7 +305,8 @@ def analyse(records, match):
                     transport + sum(r["type"] == "llm_error" and r.get("side") == side for r in compact)
                 ),
                 "harness_substitutions": _count_metric(
-                    harness + sum(r["type"] == "harness_error" and r.get("side") == side for r in compact)
+                    harness
+                    + sum(r["type"] == "harness_error" and r.get("side") == side for r in compact)
                 ),
                 "reflection_only_replies": _count_metric(reflections),
                 "rejection_episodes": _count_metric(len(episodes)),
@@ -311,7 +318,9 @@ def analyse(records, match):
             if not str(e["episode"] or "").endswith("#reflect")
         )
         unmatched_reflection_call_count = sum(
-            e["results"].count(None) for e in replies[side] if str(e["episode"] or "").endswith("#reflect")
+            e["results"].count(None)
+            for e in replies[side]
+            if str(e["episode"] or "").endswith("#reflect")
         )
         audit[side] = {
             "llm_tool_calls": sum(len(e["calls"]) for e in replies[side]),
@@ -331,7 +340,10 @@ def analyse(records, match):
     audit["unmatched_tool_results"] = unmatched_results
     metadata = next((r for r in compact if r["type"] == "meta"), {})
     settings = (
-        metadata.get("settings") or (match.get("meta") or {}).get("settings") or match.get("settings") or {}
+        metadata.get("settings")
+        or (match.get("meta") or {}).get("settings")
+        or match.get("settings")
+        or {}
     )
     models = metadata.get("models") or ((match.get("meta") or {}).get("models") or {})
     tool_choice = {}
@@ -347,7 +359,9 @@ def analyse(records, match):
         if tool_choice[side] not in ("auto", "required", "none"):
             tool_choice[side] = "unknown"
     issues = (
-        [] if any(result[s]["counts"]["executed"]["value"] for s in result) else ["no_joined_tool_results"]
+        []
+        if any(result[s]["counts"]["executed"]["value"] for s in result)
+        else ["no_joined_tool_results"]
     )
     if unmatched_results:
         issues.append("unmatched_tool_results")

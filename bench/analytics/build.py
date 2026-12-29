@@ -3,7 +3,6 @@
 import datetime
 import fcntl
 import hashlib
-import json
 import shutil
 import gzip
 import zlib
@@ -114,7 +113,9 @@ def analyse_one(root, m, info):
                             "unresolved_at_turn_end",
                         ):
                             if out[side][key]["status"] == "ok":
-                                out[side][key].update(status="partial", reason="terminal_tool_count_mismatch")
+                                out[side][key].update(
+                                    status="partial", reason="terminal_tool_count_mismatch"
+                                )
             for side in SIDES:
                 result[side].update(out[side])
             if kind == "frames":

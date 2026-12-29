@@ -120,10 +120,14 @@ def analyse(matches, *, draws=50000, bootstraps=2000):
                 total += count
                 cum.append(total)
             rank_lo = (
-                next((k for k, v in enumerate(cum) if v >= 0.025 * (draws - 1) + 1), None) if draws else None
+                next((k for k, v in enumerate(cum) if v >= 0.025 * (draws - 1) + 1), None)
+                if draws
+                else None
             )
             rank_hi = (
-                next((k for k, v in enumerate(cum) if v >= 0.975 * (draws - 1) + 1), None) if draws else None
+                next((k for k, v in enumerate(cum) if v >= 0.975 * (draws - 1) + 1), None)
+                if draws
+                else None
             )
             costvals = []
             measured_wins = 0
@@ -136,9 +140,13 @@ def analyse(matches, *, draws=50000, bootstraps=2000):
                     restart = (m.get(f"{side}_stats") or {}).get("restart_cost")
                     if type(restart) in (float, int) and math.isfinite(restart) and restart >= 0:
                         overhead.append(restart)
-                    provider = (((m.get("meta") or {}).get("models") or {}).get(side) or {}).get("provider")
-                    if v == 0 and provider not in ("botbowl", "random", "scripted") and not (
-                        m.get('pool') == 'kaggle' and mid == 'scripted-bot'
+                    provider = (((m.get("meta") or {}).get("models") or {}).get(side) or {}).get(
+                        "provider"
+                    )
+                    if (
+                        v == 0
+                        and provider not in ("botbowl", "random", "scripted")
+                        and not (m.get("pool") == "kaggle" and mid == "scripted-bot")
                     ):
                         continue
                     if (
@@ -227,14 +235,18 @@ def analyse(matches, *, draws=50000, bootstraps=2000):
         if bx is not None:
             best = max(bx)
             winners = [
-                mid for mid, score in zip(br.ids, bx) if math.isclose(score, best, abs_tol=1e-12, rel_tol=0)
+                mid
+                for mid, score in zip(br.ids, bx)
+                if math.isclose(score, best, abs_tol=1e-12, rel_tol=0)
             ]
             for mid in winners:
                 top_counts[mid] += 1 / len(winners)
             for mid in br.ids:
                 included[mid] += 1
     models.sort(key=lambda row: (-row["elo"], row["id"]))
-    shares = {k: top_counts[k] / included[k] for k in sorted(included) if included[k]} if connected else {}
+    shares = (
+        {k: top_counts[k] / included[k] for k in sorted(included) if included[k]} if connected else {}
+    )
     return dict(
         models=models,
         comparisons=comparisons,

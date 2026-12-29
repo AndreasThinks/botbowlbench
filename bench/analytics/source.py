@@ -26,7 +26,9 @@ def eligible(m):
 def rows(path):
     path = Path(path)
     if (path / "bench.db").is_file():
-        with closing(sqlite3.connect((path / "bench.db").resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        with closing(
+            sqlite3.connect((path / "bench.db").resolve().as_uri() + "?mode=ro", uri=True)
+        ) as db:
             db.row_factory = sqlite3.Row
             db.execute("BEGIN")
             main = [

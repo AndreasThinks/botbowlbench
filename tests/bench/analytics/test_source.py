@@ -8,7 +8,9 @@ from bench import version
 def test_sources(tmp_path):
     from bench.analytics import source
 
-    m = dict(id="a", status="completed", meta={"harness": {"protocol_version": version.PROTOCOL_VERSION}})
+    m = dict(
+        id="a", status="completed", meta={"harness": {"protocol_version": version.PROTOCOL_VERSION}}
+    )
     f = tmp_path / "matches.jsonl"
     f.write_text(json.dumps(m) + "\n" + json.dumps(dict(m, id="b", status="archived")))
     assert [r["id"] for r in source.rows(tmp_path)["main"] if source.eligible(r)] == ["a"]

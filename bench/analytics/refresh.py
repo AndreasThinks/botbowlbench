@@ -40,7 +40,13 @@ def fingerprint(source):
                 if p.is_file():
                     st = p.stat()
                     files.append(
-                        (str(p.relative_to(source)), st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_ino)
+                        (
+                            str(p.relative_to(source)),
+                            st.st_size,
+                            st.st_mtime_ns,
+                            st.st_ctime_ns,
+                            st.st_ino,
+                        )
                     )
     for name in ("matches.jsonl", "kaggle.json"):
         p = source / name
@@ -211,7 +217,9 @@ def run(source, out):
             code = -1
         free = shutil.disk_usage(out).free
         if code == 0:
-            write_status(out, stale=False, cutoff=latest, duration=elapsed, free_bytes=free, fingerprint=key)
+            write_status(
+                out, stale=False, cutoff=latest, duration=elapsed, free_bytes=free, fingerprint=key
+            )
         else:
             write_status(
                 out,
