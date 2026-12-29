@@ -78,6 +78,18 @@ def idle(source):
             if line.strip()
         )
     with closing(sqlite3.connect(dbfile.resolve().as_uri() + "?mode=ro", uri=True, timeout=2)) as db:
+        # Queued fixtures on an active hold cannot start. A hold never stops a live game.
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='health_holds'").fetchone():
+            return (
+                db.execute("""
+                SELECT 1 FROM matches m WHERE m.status IN ('running','pending')
+                OR (m.status='queued' AND NOT EXISTS (
+                    SELECT 1 FROM health_holds h WHERE h.status='active'
+                    AND h.model_id IN (m.home_model, m.away_model)
+                )) LIMIT 1
+            """).fetchone()
+                is None
+            )
         return (
             db.execute(
                 "SELECT 1 FROM matches WHERE status IN ('running','queued','pending') LIMIT 1"
@@ -217,9 +229,7 @@ def run(source, out):
             code = -1
         free = shutil.disk_usage(out).free
         if code == 0:
-            write_status(
-                out, stale=False, cutoff=latest, duration=elapsed, free_bytes=free, fingerprint=key
-            )
+            write_status(out, stale=False, cutoff=latest, duration=elapsed, free_bytes=free, fingerprint=key)
         else:
             write_status(
                 out,

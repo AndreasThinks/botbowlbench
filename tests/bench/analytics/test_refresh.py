@@ -77,6 +77,24 @@ def test_queued_not_idle(tmp_path):
     assert not refresh.idle(tmp_path)
 
 
+def test_only_held_queue_is_idle(tmp_path):
+    with sqlite3.connect(tmp_path / "bench.db") as db:
+        db.execute("create table matches(status text, home_model text, away_model text)")
+        db.execute("create table health_holds(model_id text, status text)")
+        db.execute("insert into health_holds values ('k','active')")
+        db.execute("insert into matches values ('queued','a','k'), ('queued','k','b')")
+        db.commit()
+        assert refresh.idle(tmp_path)
+        for status, home, away in [("running", "a", "k"), ("pending", "k", "b"), ("queued", "a", "b")]:
+            db.execute("insert into matches values (?,?,?)", (status, home, away))
+            db.commit()
+            assert not refresh.idle(tmp_path)
+            db.execute("delete from matches where rowid=3")
+        db.execute("update health_holds set status='released'")
+        db.commit()
+        assert not refresh.idle(tmp_path)
+
+
 def test_no_pointer_never_success(tmp_path, monkeypatch):
     source = tmp_path / "src"
     source.mkdir()
