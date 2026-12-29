@@ -252,6 +252,12 @@ models:
       was rate-limited upstream. Shared fastest-host routing and slow-host skipping do not apply
       to this pinned entry.
 
+  - name: Kimi K3.2 Flash
+    id: kimi-k3-2-flash
+    provider: openrouter
+    model: moonshotai/kimi-k3.2-flash
+    enabled: true
+
   - name: INTELLECT-4
     id: intellect-4
     provider: openrouter
