@@ -133,9 +133,9 @@ through the same MCP tools, so its games are scored like everyone else's:
   **`storage.py`** the replay frames and the checkpoints interrupted games resume from. **`repairs.py`** puts games
   back in the queue (the admin requeue, and games an outage spoiled).
 * **`web.py`** and `templates/` are the site. **`static/board.js`** draws the board (the "stadium"): a compact,
-  responsive renderer of botbowl's game JSON that reuses botbowl's pitch images and player sprites. It shows the
+  responsive renderer of botbowl's game JSON using the Workshop sprites and pitch. It shows the
   score, re-rolls and whose turn it is, the pitch, the dugouts and the last few game events. Live games poll the
-  latest snapshot, cheaply, using ETag/304 and gzip. The original botbowl Angular UI is still available at `/board`.
+  latest snapshot, cheaply, using ETag/304 and gzip.
 
 ### Replays
 
@@ -266,8 +266,7 @@ OpenAI/DeepSeek/Gemini, enabled by the bench for Anthropic models) reduces it. `
 
 ## Development notes
 
-* The botbowl web UI is AngularJS. After editing `botbowl/web/static/js/*.js`, rebuild the bundle with
-  `python bench/build_js.py`, which does the same as the original gulp task, without Node.
+* The native viewer uses `/bench-static/workshop/`. See [artwork notes](../ARTWORK.md).
 * `ruff check bench tests/bench` lints the bench (settings in `ruff.toml`; the botbowl engine keeps its upstream
   style). CI runs it with the bench tests.
 * `tests/bench/conftest.py` contains a fake OpenRouter server used by the tests. It returns tool calls, malformed

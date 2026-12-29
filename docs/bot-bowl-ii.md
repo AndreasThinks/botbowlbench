@@ -1,4 +1,4 @@
-![Bot Bowl II](img/botbowl-ii.png?raw=true "Bot Bowl II")
+[Bot Bowl II (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/bot-bowl-ii.md)
 
 **See the results** further down on this page.
 

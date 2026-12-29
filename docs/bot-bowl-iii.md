@@ -1,4 +1,4 @@
-![Bot Bowl III](img/botbowl-iii.png?raw=true "Bot Bowl III")
+[Bot Bowl III (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/bot-bowl-iii.md)
 
 Bot Bowl III was the third AI competition in Blood Bowl and happened (virtually) at the [IEEE Conference of Games 2021](https://ieee-cog.org/2021/index.html). 
 
@@ -43,13 +43,13 @@ the intermediate steps automatically.
 
 **Available actions with pathfinding-assistance:**
 
-![pathfinding](img/pathfinding.png?raw=true "Pathfinding-assisted actions")
+[pathfinding (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/bot-bowl-iii.md)
 
 *The user interface is, for demonstration purposes, showing here the safest path to blitz the opponent safety lineman. All green squares are reachable and each of them has a pre-computed path.*
 
 **Available actions without pathfinding-assistance:**
 
-![no-athfinding](img/no-pathfinding.png?raw=true "Normal move actions")
+[no-athfinding (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/bot-bowl-iii.md)
 
 *Previously, bots could only move players one square at the time*
 
@@ -91,7 +91,7 @@ Congratulations to MimicBot by Nicola Pezzotti for winning Bot Bowl III and the 
 
 The second place goes to GrodBot by Peter Moore, and the 3rd Place to Dryad by Jonas Busk.
 
-![Bot Bowl III Results](img/bot-bowl-iii-results.png?raw=true "Bot Bowl III Results")
+[Bot Bowl III Results (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/bot-bowl-iii.md)
 
 The replays can be downloaded [here](https://drive.google.com/file/d/1Oz7nrBRTCwHIiqJDYF7m6j9kvMdpdSDl/view?usp=sharing) and are compatible with [botbowl v0.3.1](https://github.com/njustesen/botbowl/releases/tag/v0.3.1).
 

@@ -1,6 +1,5 @@
 """
-Web server: the benchmark site (live games, leaderboard, tournaments, model profiles) plus the
-botbowl board UI (served at /board) which renders live and replayed matches.
+Web server: the benchmark site (live games, leaderboard, tournaments, model profiles) and its native replay renderer.
 """
 import gzip
 import hmac
@@ -18,13 +17,12 @@ from bench.scheduler import get_bench
 from bench.storage import frame_json, load_frames, load_timeline
 from bench.transcript import transcript_path
 
-BOTBOWL_WEB = os.path.join(os.path.dirname(os.path.dirname(__file__)), "botbowl", "web")
 BENCH_STATIC = os.path.join(os.path.dirname(__file__), "static")
 
 
 def create_app(start_scheduler: bool = True) -> Flask:
     app = Flask(__name__,
-                static_folder=os.path.join(BOTBOWL_WEB, "static"), static_url_path="/static",
+                static_folder=None,
                 template_folder=os.path.join(os.path.dirname(__file__), "templates"))
     bench = get_bench()
     bench.sync_models(force=True)
@@ -223,11 +221,6 @@ def create_app(start_scheduler: bool = True) -> Flask:
     @app.route("/data")
     def data_page():
         return render_template("data.html", page="data")
-
-    @app.route("/board")
-    def board():
-        """The original botbowl Angular UI, used (embedded) to draw the pitch."""
-        return send_from_directory(os.path.join(BOTBOWL_WEB, "templates"), "index.html")
 
     @app.route("/bench-static/<path:path>")
     def bench_static(path):

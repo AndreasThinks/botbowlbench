@@ -1,3 +1,5 @@
 include LICENSE
 recursive-include botbowl/data *
-recursive-include botbowl/web *
+recursive-include bench/static *
+recursive-include bench/templates *
+include ARTWORK.md

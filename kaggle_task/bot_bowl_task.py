@@ -24,6 +24,8 @@
 # the bottom of the ratings, home and away. A run plays only the games its model still needs, and reads the others from
 # the replay site. Running a model again therefore updates its score to the current ratings without replaying anything.
 #
+# BotBowl Bench is an independent research benchmark, not affiliated with or endorsed by Games Workshop. Blood Bowl is a trademark of Games Workshop Limited. Apache-2.0 covers the source code, not the artwork or third-party marks.
+#
 # ## This notebook
 #
 # 1. Install the game engine from [botbowlbench](https://github.com/AndreasThinks/botbowlbench), at one fixed version,
@@ -41,7 +43,7 @@ import subprocess
 import sys
 
 REPO = "https://github.com/AndreasThinks/botbowlbench"
-REF = "68833a97621c8875856c8775a0ee8c64e7d27488"    # pinned, so every score comes from the same rules
+REF = "f957a3282b71f08ffe5aec98296f46e5e8801da8"    # pinned, so every score comes from the same rules
 ENGINE = os.environ.get("BOTBOWL_DIR", "/kaggle/working/botbowlbench")
 
 

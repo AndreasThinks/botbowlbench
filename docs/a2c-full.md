@@ -20,7 +20,7 @@ Before running the training, the number of hidden nodes in the fully-connected l
 However, I would suspect that the whole model would need even more parameters (also in the convolutional layers) to play the full game well. 
 This experiment took me an entire week to run on my desktop machine.
 
-![A2C on botbowl-v2](img/botbowl-v2.png?raw=true "A2C on botbowl-v2")
+[A2C on botbowl-v2 (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/a2c-full.md)
 
 The rewards do increase as it learns to make a few blocks and avoid making risky dodges, while it is far from learning how to score consistently. 
 It is, however, very slowly learning to find the endzone with an average TD rate per game of ~0.02 (sorry for the really bad rendering of the plot). 
@@ -108,7 +108,7 @@ Here, we use ```dif_delta = 0.01```. Note, that if ````ppcg = False```` we alway
 
 Let's see how the results are, again using _just_ 100M training steps.
 
-![A2C on botbowl-v2 with PPCG](img/botbowl-ppcg-v2.png?raw=true "A2C on botbowl-v2 with PPCG")
+[A2C on botbowl-v2 with PPCG (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/a2c-full.md)
 
 We see that the difficulty reaches ~1 as we had hoped. Unfortunately, the win rate only reaches around 80%. This is, however, a really nice start.
 

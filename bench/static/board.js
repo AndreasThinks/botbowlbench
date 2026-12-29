@@ -1,100 +1,16 @@
-// BotBowl Bench - a compact, responsive Blood Bowl board ("stadium") rendered from botbowl's game JSON.
-// Reuses botbowl's own artwork (pitch images, player sprites) but none of its fixed-size layout.
+// Workshop League board. The engine's home team starts on the right.
 const BBBoard = (() => {
-  const IMG = "/static/img";
-  // role -> sprite base name, copied from botbowl/web/static/js/services.js (IconService.playerIcons)
-  const ICONS = {
-            'Chaos': {
-                'Beastman': 'cbeastman',
-                'Chaos Warrior': 'cwarrior',
-                'Minotaur': 'minotaur'
-            },
-            'Chaos Dwarf': {
-                'Hobgoblin': 'cdhobgoblin',
-                'Chaos Dwarf Blocker': 'cddwarf',
-                'Bull Centaur': 'centaur',
-                'Minotaur': 'minotaur'
-            },
-            'Dark Elf':{
-                'Lineman': 'delineman',
-                'Blitzer': 'deblitzer',
-                'Witch Elf': 'dewitchelf',
-                'Runner': 'dethrower',
-                'Assassin': 'dehorkon'
-            },
-            'High Elf':{
-                'Lineman': 'helineman',
-                'Blitzer': 'heblitzer',
-                'Thrower': 'hethrower',
-                'Catcher': 'hecatcher'
-            },
-            'Wood Elf':{
-                'Lineman': 'welineman',
-                'Wardancer': 'weblitzer',
-                'Thrower': 'wethrower',
-                'Catcher': 'wecatcher',
-                'Treeman': 'treeman'
-            },
-            'Human': {
-                'Lineman': 'hlineman',
-                'Blitzer': 'hblitzer',
-                'Thrower': 'hthrower',
-                'Catcher': 'hcatcher',
-                'Ogre': 'ogre'
-            },
-            'Lizardman': {
-                'Kroxigor': 'kroxigor',
-                'Saurus': 'lmsaurus',
-                'Skink': 'lmskink'
-            },
-            'Orc': {
-                'Lineman': 'olineman',
-                'Blitzer': 'oblitzer',
-                'Thrower': 'othrower',
-                'Black Orc Blocker': 'oblackorc',
-                'Troll': 'troll',
-                'Goblin': 'goblin'
-            },
-            'Elven Union': {
-                'Lineman': 'eplineman',
-                'Blitzer': 'epblitzer',
-                'Thrower': 'epthrower',
-                'Catcher': 'epcatcher'
-            },
-            'Skaven': {
-                'Lineman': 'sklineman',
-                'Blitzer': 'skstorm',
-                'Thrower': 'skthrower',
-                'Gutter Runner': 'skrunner',
-                'Rat Ogre': 'ratogre'
-            },
-            'Amazon': {
-                'Linewoman': 'amlineman',
-                'Blitzer': 'amblitzer',
-                'Thrower': 'amthrower',
-                'Catcher': 'amcatcher'
-            },
-            'Undead': {
-                'Zombie': 'uzombie',
-                'Skeleton': 'uskeleton',
-                'Ghoul': 'ughoul',
-                'Wight': 'uwight',
-                'Mummy': 'umummy'
-            },
-            'Vampire': {
-                'Vampire': 'vampire',
-                'Thrall': 'vthrall'
-            }
-        };
+  const IMG = "/bench-static/workshop";
+  const chassis = { Lineman: "boiler", Blitzer: "ram", Thrower: "launcher", Catcher: "cricket" };
   const WEATHER = { NICE: "nice", VERY_SUNNY: "sunny", SWELTERING_HEAT: "heat", POURING_RAIN: "rain", BLIZZARD: "blizzard" };
   const h = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; kids.flat().forEach((k) => k != null && e.append(k)); return e; };
   const pretty = (s) => String(s || "").toLowerCase().replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
   const DOING = { MOVE: "Moving", BLOCK: "Blocking", BLITZ: "Blitzing", PASS: "Passing", HANDOFF: "Handing off", FOUL: "Fouling", THROW_BOMB: "Throwing a bomb" };
   const TARGET_VERB = { BLOCK: "blocking", BLITZ: "blitzing", PASS: "passing to", HANDOFF: "handing off to", FOUL: "fouling" };
 
-  function sprite(race, role, home, active) {
-    const base = (ICONS[race] || {})[role] || "hlineman";
-    return `${IMG}/iconssmall/${base}1${home ? "b" : ""}${active ? "an" : ""}.gif`;
+  function sprite(role, home, active, down = false) {
+    const pose = down ? "fallen" : active ? "active" : "lineup";
+    return `${IMG}/${pose}/${chassis[role] || "boiler"}-${home ? "home" : "away"}.png`;
   }
 
   // ---- reading play out of consecutive frames ----------------------------------------------------------
@@ -460,7 +376,7 @@ const BBBoard = (() => {
       if (!f) return null;
       const { side, team, p } = f, s = p.state || {};
       const img = document.createElement("img");
-      img.src = sprite(team.race, p.role, side === "home", false); img.alt = "";
+      img.src = sprite(p.role, side === "home", false); img.alt = "";
       const moved = s.moves || 0;
       const maLeft = p.ma - moved;
       const stat = (label, val, note) => h("div", "st-stat", h("b", null, String(val)), h("span", null, label), note ? h("small", null, note) : null);
@@ -781,6 +697,17 @@ const BBBoard = (() => {
       // live play animates within the polling gap; replays scale with the chosen speed
       const per = Math.max(45, 150 / speed);
       let dur = 0;
+      // Animate only the new hit, never a die selection or a replay seek.
+      const hit = lastBlock(hist, n, n);
+      if (hit && b.p[hit.a] && hit.at && els[hit.a]) {
+        const [x, y] = b.p[hit.a];
+        const dx = Math.sign(hit.at[0] - x), dy = Math.sign(hit.at[1] - y);
+        const lunge = `translate(${dx * 22}%, ${dy * 22}%) rotate(${dx * 9}deg)`;
+        anims.push(els[hit.a].querySelector("img").animate(
+          [{ transform: "none" }, { transform: lunge }, { transform: "none" }],
+          { duration: 300 / speed, easing: "ease-out" }));
+        dur = 300 / speed;
+      }
       for (const m of stepMoves(a, b)) {
         const el = els[m.id]; if (!el) continue;
         if (m.kind === "place") { anims.push(el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 / speed })); continue; }
@@ -811,6 +738,12 @@ const BBBoard = (() => {
             const mk = marks.find((x) => sqKey(m.pts[x.k - 1]) === f0 && sqKey(m.pts[x.k]) === t0);
             if (mk) anims.push(el2.animate([{ opacity: 0, transform: "translateY(.15px)" }, { opacity: 1, transform: "none" }], { duration: 160, delay: mk.t, fill: "backwards" }));
           }
+        }
+        if (m.kind === "walk" && !el.classList.contains("down")) {
+          anims.push(el.querySelector("img").animate([
+            { transform: "none" }, { transform: "translateY(-9%) rotate(-6deg)" },
+            { transform: "none" }, { transform: "translateY(-7%) rotate(6deg)" }, { transform: "none" },
+          ], { duration: d / Math.max(1, steps), iterations: Math.max(1, steps) }));
         }
         anims.push(el.animate(kf, { duration: d, easing: ease }));
         if (sb && sb.kind === "carried" && sb.by === m.id && ballEl) anims.push(ballEl.animate(kf, { duration: d, easing: ease }));
@@ -860,7 +793,7 @@ const BBBoard = (() => {
         h("div", "st-phase", phase, " · "),
       );
       const wimg = document.createElement("img");
-      wimg.src = `${IMG}/weather/${String(st.weather).toLowerCase()}.gif`; wimg.alt = pretty(st.weather); wimg.title = `Weather: ${pretty(st.weather)}`;
+      wimg.src = `${IMG}/${w}.svg`; wimg.alt = pretty(st.weather); wimg.title = `Weather: ${pretty(st.weather)}`;
       centre.lastChild.append(wimg);
       if (opts.badge) centre.prepend(opts.badge());
       head.append(teamHead(away, "away", game, names.away), centre, teamHead(home, "home", game, names.home));
@@ -868,7 +801,7 @@ const BBBoard = (() => {
 
       // pitch
       pitch.style.aspectRatio = `${W} / ${H}`;
-      pitch.style.backgroundImage = `url(${IMG}/arenas/pitch/${w}-${W}x${H}.jpg)`;
+      pitch.style.backgroundImage = `url(${IMG}/${w}.webp)`;
       pitch.style.setProperty("--ar", (W / H).toFixed(4));
       layer.innerHTML = "";
       const at = (x, y) => ({ left: `${((x - 1) / W) * 100}%`, top: `${((y - 1) / H) * 100}%`, width: `${100 / W}%`, height: `${100 / H}%` });
@@ -888,10 +821,10 @@ const BBBoard = (() => {
           const el = place(h("div", cls), p.position.x, p.position.y);
           el.dataset.pid = p.player_id;
           const img = document.createElement("img");
-          img.src = sprite(team.race, p.role, side === "home", active); img.alt = "";
+          img.src = sprite(p.role, side === "home", active, !s.up || s.stunned); img.alt = "";
           el.append(img, h("span", "st-nr", String(p.nr)));
-          if (s.stunned) el.append(h("span", "st-status", "z"));
-          el.setAttribute("aria-label", `${side === "home" ? "Home" : "Away"} #${p.nr} ${p.name}, ${p.role}`);
+          if (s.stunned) el.append(h("span", "st-status", "⚡"));
+          el.setAttribute("aria-label", `${side === "home" ? "Home" : "Away"} #${p.nr} ${p.name}, ${p.role}${s.stunned ? ", stunned" : !s.up ? ", prone" : ""}`);
           layer.append(el);
           els[(side === "home" ? "H" : "A") + p.nr] = el;
         }
@@ -913,7 +846,7 @@ const BBBoard = (() => {
           const g = h("span", "st-dg", h("span", "st-dg-label", label));
           ids.forEach((id) => {
             const p = team.players_by_id[id]; if (!p) return;
-            const img = document.createElement("img"); img.src = sprite(team.race, p.role, side === "home", false);
+            const img = document.createElement("img"); img.src = sprite(p.role, side === "home", false);
             img.alt = `#${p.nr} ${p.name} (${p.role})`; img.dataset.pid = p.player_id; g.append(img);
           });
           return g;
@@ -936,7 +869,7 @@ const BBBoard = (() => {
       if (!act) now.append(h("span", "st-now-label", "Now"), h("span", null, st.game_over ? "Full time" : "No player acting"));
       if (act) {
         const img = document.createElement("img");
-        img.src = sprite(act.team.race, act.p.role, act.side === "home", false); img.alt = "";
+        img.src = sprite(act.p.role, act.side === "home", false); img.alt = "";
         const bits = doing(game, act.side, act.p).filter((t) => t !== "Already acted this turn");
         const moved = (act.p.state && act.p.state.moves) || 0;
         if (moved || ["MOVE", "BLITZ", "PASS", "HANDOFF", "FOUL"].includes(st.player_action_type)) {

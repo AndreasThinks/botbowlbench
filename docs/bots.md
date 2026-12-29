@@ -149,7 +149,7 @@ This is a list of possible action choices that can be performed with some additi
 ```
 which are the available actions in this situation:
 
-!["A human lineman has taken a Blitz action and can thus both move and block."](img/block_situation.png?raw=true "Block situation")
+["A human lineman has taken a Blitz action and can thus both move and block." (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/bots.md)
 
 By iterating the available actions, we can easily select one that we like. For our random bot, we first sample a random ```ÀctionType```:
 
@@ -169,13 +169,6 @@ Finally, we can instantiate the Action object and return it:
 ```python
 action = Action(action_choice.action_type, pos=pos, player=player)
 return action
-```
-
-To play against you agent in the web interface, add the following the your bot script, and start a new server.
-
-```python
-register_bot('my-random-bot', MyRandomBot)
-server.start_server(debug=True, use_reloader=False)
 ```
 
 ## A Procedure-based Bot

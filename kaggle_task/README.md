@@ -38,6 +38,7 @@ python -m bench.kaggle_pool            # prints the current ratings
   task. Only its owner can edit it, in the browser: a new model needs "Add models" there, and after a push the task's
   "Update" button moves it to the new version.
 - `kaggle benchmarks tasks publish` makes the task public, and its notebook too by default.
+- The `kaggle-headless-v2` tag is a viewer-free snapshot of `68833a97621c8875856c8775a0ee8c64e7d27488`. It keeps the same engine, fixtures, stored results and model-visible reports. Only the viewer import and report lookup were replaced in the retained modules.
 - `REF` in the task file pins the commit of this repo that runs play with. Change it only for a new version of the task.
 - Games are 2 x 4 turns, half a full game. `BOTBOWL_TURNS` overrides that; each length has its own ratings.
 - A game cut short by Kaggle (quota, bad key, model unavailable) raises an error instead of returning a score.

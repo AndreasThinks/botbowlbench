@@ -109,7 +109,7 @@ This is most likely because we now have two scoring agents; the best strategy is
 the ball possession quickly switches side making it easier to score a lot of touchdowns. This is something we also see in Blood Bowl 
 when agile teams, such as Skaven, play against each other, where the score typically reach something like 4-4 (which is a lot on the full board).
 
-![Self-play on botbowl-1-v2](img/botbowl-1-v2_selfplay.png?raw=true "Self-play on botbowl-1-v2")
+[Self-play on botbowl-1-v2 (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/a2c-selfplay.md)
 
 The Touchdown plot also shows the opponent's touchdowns in red. It is noticeable that the red and blue lines doesn't meet. Since the agents 
 should see the board in the exact same way, because we simply mirror it, they should be equally good if the agent reaches the optimal strategy. 

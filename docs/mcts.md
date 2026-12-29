@@ -373,7 +373,7 @@ Considering that this is almost a vanilla implementation of MCTS, with just a fe
 
 Let's take a look at how MCTS does in the following game situation, playing as the blue team.
 
-![MCTS game](img/mcts-game.png?raw=true "MCTS Game")
+[MCTS game (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/mcts.md)
 
 ```xml
 <ActionNode p='max' visits=483 score=0.4984368530020704 actions=7>

@@ -17,7 +17,7 @@ In examples/a2c_examples.py, simply set the ```pathfinding_enabled = True``` in 
 
 This will add a new feature layer to the observation space and it will also affect the values in the existing _move positions_ layer.
 
-![Pathfinding feature layers](img/gym-pathfinding-layers.png?raw=true "Feature layers")
+[Pathfinding feature layers (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/a2c-pathfinding.md)
 
 # Training
 
@@ -33,11 +33,11 @@ Simply run examples/a2c_example.py with ```env.config.pathfinding_enabled = True
 # Results
 As an experiment, we have trained agents for the 1-player, 3-player, and 5-player variants in botbowl, with and without pathfinding assistance enabled to test the difference.
 
-![botbowl-1 with pathfinding](img/botbowl-1-pf.png?raw=true "botbowl-1 with pathfinding")
+[botbowl-1 with pathfinding (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/a2c-pathfinding.md)
 
-![botbowl-3 with pathfinding](img/botbowl-3-pf.png?raw=true "botbowl-3 with pathfinding")
+[botbowl-3 with pathfinding (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/a2c-pathfinding.md)
 
-![botbowl-5 with pathfinding](img/botbowl-5-pf.png?raw=true "botbowl-5 with pathfinding")
+[botbowl-5 with pathfinding (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/a2c-pathfinding.md)
 
 Interestingly, our agents with pathfinding assistance enabled did were not more data efficient than the agents without.
 Maybe our intuition was wrong, or maybe we were missing important information in the feature layers, or something else.

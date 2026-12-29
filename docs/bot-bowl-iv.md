@@ -1,4 +1,4 @@
-![Bot Bowl IV](img/botbowl-iv.png?raw=true "Bot Bowl IV")
+[Bot Bowl IV (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/bot-bowl-iv.md)
 
 Bot Bowl IV is the fourth AI competition in Blood Bowl and happened (virtually) at the [IEEE Conference of Games 2022](https://ieee-cog.org/2022/). 
 
@@ -47,7 +47,7 @@ Check out the tutorial [how to use the forward model](forward-model.md) and [how
 
 Check out the presentation of the results on [YouTube](https://www.youtube.com/watch?v=iizeI546zmI).
 
-![Bot Bowl IV Results](img/bot-bowl-iv-results.png?raw=true "Bot Bowl IV Results")
+[Bot Bowl IV Results (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/bot-bowl-iv.md)
 
 Congratulations to Drefsante by Frederic Bair for winning Bot Bowl IV and MotBot by Niaamo for winning the ML Prize!
 

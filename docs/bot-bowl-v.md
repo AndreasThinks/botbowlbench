@@ -1,4 +1,4 @@
-![Bot Bowl V](img/bot-bowl-v.png?raw=true "Bot Bowl V")
+[Bot Bowl V (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/bot-bowl-v.md)
 
 Bot Bowl V is the fifth AI competition in Blood Bowl and the results was announced at the [IEEE Conference of Games 2023](https://2023.ieee-cog.org/). 
 
