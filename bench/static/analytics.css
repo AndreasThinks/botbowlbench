@@ -7,27 +7,27 @@
 .analytics-back { white-space: nowrap; }
 .analytics-controls { align-items: end; display: grid; gap: 1rem; grid-template-columns: minmax(180px, 1fr) auto minmax(180px, 1fr) minmax(180px, .8fr); margin: 1.25rem 0; }
 .analytics-controls label, .analytics-inline-head label { display: grid; gap: .35rem; font-weight: 600; }
-.analytics-controls select, .analytics-inline-head select { background: var(--surface, #fff); border: 1px solid var(--border, #d5d2cc); border-radius: 5px; color: inherit; font: inherit; min-height: 42px; padding: .55rem .7rem; }
-.versus { align-self: center; color: var(--muted, #777); font: 600 .8rem "IBM Plex Mono", monospace; }
+.analytics-controls select, .analytics-inline-head select { background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border, #d5d2cc); border-radius: 5px; font: inherit; min-height: 42px; padding: .55rem .7rem; }
+.versus { align-self: center; color: var(--text-secondary); font: 600 .8rem "IBM Plex Mono", monospace; }
 .budget-control { min-width: 0; }
 .budget-control input { accent-color: var(--accent, #b66b39); width: 100%; }
-.analytics-status { color: var(--muted, #666); min-height: 1.5em; margin: .5rem 0; }
+.analytics-status { color: var(--text-secondary); min-height: 1.5em; margin: .5rem 0; }
 .analytics-status:empty { min-height: 0; margin: 0; }
 .comparison-summary { display: grid; gap: 1.5rem; grid-template-columns: minmax(220px, .6fr) 1fr; align-items: center; margin: 1rem 0; }
 .comparison-summary strong { display: block; font-size: clamp(1.3rem, 3vw, 2rem); margin-top: .25rem; }
 .comparison-summary p { margin: .45rem 0 0; }
-.strength-bar { background: color-mix(in srgb, var(--muted, #777) 20%, transparent); border-radius: 99px; height: 12px; overflow: hidden; }
+.strength-bar { background: color-mix(in srgb, var(--text-secondary) 20%, transparent); border-radius: 99px; height: 12px; overflow: hidden; }
 .strength-bar span { background: var(--accent, #b66b39); display: block; height: 100%; transition: width .2s ease; }
 .comparison-grid { display: grid; gap: 1rem; grid-template-columns: 1fr 1fr; }
 .comparison-grid .card, .profile-card { min-width: 0; }
 .analytics-page h2 { font-size: 1.1rem; margin: 0 0 .8rem; }
 .analytics-page table { border-collapse: collapse; width: 100%; }
 .analytics-page th, .analytics-page td { border-bottom: 1px solid var(--border, #ddd); padding: .65rem .55rem; text-align: left; }
-.analytics-page thead th { color: var(--muted, #666); font-size: .78rem; }
+.analytics-page thead th { color: var(--text-secondary); font-size: .78rem; }
 .analytics-page tbody th { font-weight: 500; }
 .analytics-page .table-wrap { overflow-x: auto; }
-.analytics-page .muted { color: var(--muted, #777); }
-.analytics-inline { background: var(--surface, #fff); border: 1px solid var(--border, #dedbd6); border-radius: 8px; margin: 0 0 1.15rem; padding: 1rem; }
+.analytics-page .muted { color: var(--text-secondary); }
+.analytics-inline { background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border, #dedbd6); border-radius: 8px; margin: 0 0 1.15rem; padding: 1rem; }
 .analytics-inline-head { align-items: center; }
 .analytics-inline-head h2 { font-size: 1.08rem; }
 .analytics-inline-head .muted { margin: .3rem 0 0; }
@@ -94,12 +94,12 @@
 .frontier-section h3, .baseline-section h3 { font-size: 1rem; margin: 0 0 .2rem; }
 .frontier-chart-wrap { overflow-x: auto; }
 .frontier-chart { display: block; height: auto; max-width: 100%; min-width: 460px; }
-.frontier-chart .axis { stroke: var(--muted, #777); stroke-width: 1; }
+.frontier-chart .axis { stroke: var(--text-secondary); stroke-width: 1; }
 .frontier-chart .gridline { stroke: var(--border, #ddd); stroke-dasharray: 3 4; stroke-width: 1; }
-.frontier-chart .axis-label { fill: var(--text, currentColor); font: 12px "IBM Plex Sans", sans-serif; }
+.frontier-chart .axis-label { fill: var(--text-primary); font: 12px "IBM Plex Sans", sans-serif; }
 .frontier-line { fill: none; stroke: var(--accent, #a65e31); stroke-dasharray: 4 3; stroke-width: 2; }
 .frontier-point { cursor: default; }
-.frontier-point circle { fill: #315f8c; stroke: var(--surface, white); stroke-width: 2; }
+.frontier-point circle { fill: #315f8c; stroke: var(--surface-1); stroke-width: 2; }
 .frontier-point.is-frontier circle { fill: #a44537; }
 .frontier-point:focus-visible circle { stroke: #e7a54a; stroke-width: 4; }
 .baseline-section { border-top: 1px solid var(--border, #ddd); margin-top: 1rem; padding-top: .8rem; }
