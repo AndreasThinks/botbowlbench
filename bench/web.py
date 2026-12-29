@@ -876,4 +876,10 @@ def create_app(start_scheduler: bool = True) -> Flask:
             resp.headers["Cache-Control"] = "no-store"
         return resp
 
+    if os.environ.get('ANALYTICS_DIR'):
+        try:
+            from bench.analytics.api import install
+            install(app)
+        except ImportError:
+            app.logger.warning('Analytics package unavailable; serving the core league only')
     return app

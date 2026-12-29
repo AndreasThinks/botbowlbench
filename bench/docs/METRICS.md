@@ -6,6 +6,23 @@ so each side normally plays 16 turns, plus any kick-off Blitz or Quick Snap turn
 
 ## Results
 
+The [analytics snapshot](ANALYTICS.md) adds optional views without replacing these records.
+Overall uses current-protocol completed matches. Admissible requires explicit admission.
+Instrumented further requires usable provider counts on both sides; provider-clean requires
+both counts to be zero. Compare the last two to separate coverage changes from exclusions.
+Each selection refits ratings; rating differences across selections may reflect opponent mix.
+
+Top-k estimates use joint strength draws conditional on the observed schedule. Pairwise
+probability concerns fitted strength, not the result of a future game. The shared-opponent
+contrast gives each common opponent equal weight and a draw half a point. The cost frontier
+requires eight usable own-side spend observations and compares mean USD per game to fitted
+strength. It does not promise future prices.
+
+For derived scouting rates use the metric dictionary rather than the team-turn default above.
+Pool numerators and denominators before dividing. A count is a sum, not a percentage.
+`observed` and `eligible` count games, not opportunities. A zero denominator yields no rate.
+Risk ordering v2 excludes tied estimates; it cannot observe plans cut short by a turnover.
+
 | metric | definition |
 |---|---|
 | Elo | A Bradley-Terry fit on the Elo scale over all completed games at once (win = 1, draw = 0.5), so it doesn't depend on game order and models that never met are compared through common opponents. A weak prior (mean 1000, sd 400) keeps unbeaten or winless models finite. The chart redoes the fit as games accumulate. |

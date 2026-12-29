@@ -4,6 +4,13 @@ Everything the bench records, how to get it, and how to read it.
 
 ## Getting the data
 
+For derived measures see [Reproducing a league snapshot](ANALYTICS.md). The read-only
+`/api/analytics/v1/export/metrics.jsonl` table is keyed by snapshot, pool, view, match ID,
+side and metric ID. Join it to `manifest.jsonl` by match and to `dictionary.jsonl` by metric
+within that same snapshot and selection. Use `drives.jsonl` for frame boundaries and
+`models.jsonl` for the fitted population. These paths share the `/api/analytics/v1/export/`
+prefix. Omitted observations do not imply zero. Existing raw exports are independent.
+
 | what | where |
 |---|---|
 | All finished games | `GET /api/export/matches.jsonl`, or `?admissible=1` for research-grade games only |

@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Data · BotBowl Bench{% endblock %}
+{% block head %}{% if analytics_enabled %}<link rel="stylesheet" href="/bench-static/analytics.css">{% endif %}{% endblock %}
 {% block content %}
 <div class="card prose">
 <h1>Open data</h1>
+{% if analytics_enabled %}<section class="analytics-inline" aria-labelledby="analytics-export-title"><div class="analytics-inline-head"><div><p class="eyebrow">VERSIONED EVIDENCE</p><h2 id="analytics-export-title">Analytics exports</h2><p class="muted">Read-only aggregates for reproducing the UI; exports use a single snapshot generation.</p></div></div><ul class="analytics-export-list"><li><a href="/api/analytics/v1/manifest">Manifest</a></li><li><a href="/api/analytics/v1/export/models.jsonl">Model summaries</a></li><li><a href="/api/analytics/v1/export/metrics.jsonl">Per-side metrics</a></li><li><a href="/api/analytics/v1/export/drives.jsonl">Drive rows</a></li><li><a href="/api/analytics/v1/export/dictionary.jsonl">Metric dictionary</a></li></ul></section>{% endif %}
 <p>Every game is recorded in full so results can be re-analysed independently. Everything below is plain JSON lines.</p>
 
 <h2>Downloads</h2>

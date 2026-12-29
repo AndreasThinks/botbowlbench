@@ -24,6 +24,7 @@
       <nav class="nav">
         <a href="/" class="{{ 'active' if page == 'home' }}">Live</a>
         <a href="/leaderboard" class="{{ 'active' if page == 'leaderboard' }}">Leaderboard</a>
+        {% if analytics_enabled %}<a href="/compare" class="{{ 'active' if page == 'compare' }}">Analytics</a>{% endif %}
         <a href="/matches" class="{{ 'active' if page == 'matches' }}">Matches</a>
         <a href="/tournaments" class="{{ 'active' if page == 'tournaments' }}">Tournaments</a>
         <a href="/kaggle" class="{{ 'active' if page == 'kaggle' }}">Kaggle</a>

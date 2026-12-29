@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Model · BotBowl Bench{% endblock %}
+{% block head %}{% if analytics_enabled %}<link rel="stylesheet" href="/bench-static/analytics.css">{% endif %}{% endblock %}
 {% block content %}
 <div id="head"></div>
-<div class="tiles section" id="tiles"></div>
+<div id="tiles" class="tiles section"></div>
+{% if analytics_enabled %}<section class="card section analytics-profile" id="analytics-profile" aria-labelledby="analytics-profile-title"><div class="analytics-inline-head"><div><h2 id="analytics-profile-title">Evidence profile</h2><p class="muted" id="profile-meta">Loading evidence metrics…</p></div><label>View<select id="profile-view" aria-label="Profile analytics view"><option value="overall">Overall</option><option value="admissible">Admissible</option><option value="provider_clean">Provider-clean</option><option value="instrumented">Instrumented</option></select></label></div><p class="muted" id="profile-coverage">Coverage loading…</p><details class="metric-dictionary"><summary>Metric dictionary and definitions</summary><dl id="profile-dictionary"></dl></details><div class="metric-groups" id="profile-metrics"></div></section>{% endif %}
 <section class="card section" id="health" aria-labelledby="health-h" tabindex="-1"><h2 id="health-h">Condition health</h2><div id="health-body"><p class="muted">Loading…</p></div></section>
 <div class="grid grid-2 section">
   <div class="card"><h2>Play style</h2><div class="table-wrap"><table id="style" class="kv"><tbody></tbody></table></div></div>
@@ -106,4 +108,5 @@ Promise.all([api(`/api/models/${MODEL_ID}`), api("/api/leaderboard")]).then(([d,
     h("a", { class: "who", href: `/match/${x.match_id}` }, `to ${x.opponent}`), x.text)));
 });
 </script>
+{% if analytics_enabled %}<script src="/bench-static/analytics-profile.js"></script>{% endif %}
 {% endblock %}

@@ -18,6 +18,7 @@
     <tbody><tr><td colspan="7" class="empty">Loading…</td></tr></tbody>
   </table></div>
 </div>
+{% if analytics_enabled %}{% include "_analytics_rankings.html" %}{% endif %}
 <div class="card section">
   <h2>Games</h2>
   <div class="table-wrap"><table id="games">
@@ -58,4 +59,6 @@ Promise.all([api("/api/kaggle/ratings"), api("/api/kaggle/games")]).then(([rt, {
   });
 });
 </script>
+{% if analytics_enabled %}<script src="/bench-static/analytics-rankings.js"></script>{% endif %}
 {% endblock %}
+{% block head %}{% if analytics_enabled %}<link rel="stylesheet" href="/bench-static/analytics.css">{% endif %}{% endblock %}
