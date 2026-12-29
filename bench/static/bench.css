@@ -393,8 +393,8 @@ footer { max-width: 1280px; margin: 0 auto; padding: 16px; color: var(--text-mut
             box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
 .st-layer { position: absolute; inset: 0; }
 .st-player, .st-step, .st-ballsq { position: absolute; display: grid; place-items: center; }
-.st-player img { width: 92%; height: 92%; image-rendering: pixelated; transition: transform .15s; }
-.st-player.down img { transform: rotate(90deg); filter: brightness(.8); }
+.st-player img { width: 92%; height: 92%; image-rendering: auto; transition: transform .15s; }
+.st-player.down img { filter: brightness(.94); }
 .st-player.used img { filter: saturate(.45) brightness(.9); }
 .st-player.down.used img { filter: saturate(.45) brightness(.75); }
 .st-player.active { border-radius: 50%; }
@@ -406,13 +406,19 @@ footer { max-width: 1280px; margin: 0 auto; padding: 16px; color: var(--text-mut
 .st-player.away .st-nr { background: var(--away); }
 .st-status { position: absolute; left: 0; top: -4%; font-size: clamp(8px, 1.4cqw, 12px); font-weight: 800; color: #fff;
              text-shadow: 0 0 3px #000; pointer-events: none; }
-.st-ball { width: 38%; height: 30%; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #c8864a, #6b3a14);
-           border: 1px solid #2b1606; box-shadow: 0 1px 2px rgba(0,0,0,.6); display: block; }
+.st-ball { display: block; width: 53%; height: 53%; background: url("/bench-static/workshop/ball.png") center/contain no-repeat;
+           filter: drop-shadow(0 1px 2px #111); }
 .st-ballsq { pointer-events: none; z-index: 3; }
 .st-ballsq.carried { place-items: end end; }
-.st-ballsq.carried .st-ball { width: 40%; height: 31%; margin: 0 2% 4% 0; }
-.st-ball { outline: 2px solid var(--ball); outline-offset: 0; }
-.st-ball.air { box-shadow: 0 6px 6px rgba(0,0,0,.35); transform: translateY(-20%); }
+.st-ballsq.carried .st-ball { width: 43%; height: 43%; }
+.st-ball.air { transform: translateY(-20%); }
+.st-player.stunned img { filter: brightness(.65) saturate(.65); }
+.st-player.stunned .st-status { background: #13202a; color: #ffdd45; border-radius: 50%; }
+@media (prefers-reduced-motion: no-preference) {
+  .stunned .st-status { animation: short-circuit 2s infinite; }
+  @keyframes short-circuit { 0%, 18%, 100% { opacity: 1; } 10% { opacity: .55; transform: translateY(-12%); } }
+}
+
 /* overlays drawn in square units: routes, pushes, blocks, the ball's flight */
 .st-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .st-svg.over { z-index: 4; }
@@ -458,13 +464,13 @@ footer { max-width: 1280px; margin: 0 auto; padding: 16px; color: var(--text-mut
 
 .st-player, .st-dg img { cursor: pointer; }
 .st-player:hover img { transform: scale(1.12); }
-.st-player.down:hover img { transform: rotate(90deg) scale(1.12); }
+.st-player.down:hover img { transform: scale(1.12); }
 .st-now { display: flex; align-items: center; gap: 6px; margin: 8px 16px 0; padding: 4px 10px; border-radius: 8px;
   font-size: .8rem; color: var(--text-secondary); cursor: pointer; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .st-now.home { background: var(--home-soft); border-left: 4px solid var(--home); }
 .st-now.away { background: var(--away-soft); border-left: 4px solid var(--away); }
 .st-now.idle { background: var(--surface-2); border-left: 4px solid var(--border); cursor: default; min-height: 28px; }
-.st-now img { width: 20px; height: 20px; image-rendering: pixelated; flex: none; }
+.st-now img { width: 20px; height: 20px; image-rendering: auto; flex: none; }
 .st-now b { color: var(--text-primary); }
 .st-now-label { text-transform: uppercase; letter-spacing: .04em; font-size: .68rem; font-weight: 700; color: var(--text-muted); }
 .st-card { position: absolute; z-index: 5; width: 230px; max-width: calc(100% - 8px); pointer-events: auto; }
@@ -473,7 +479,7 @@ footer { max-width: 1280px; margin: 0 auto; padding: 16px; color: var(--text-mut
 .st-card-in.home { border-top: 4px solid var(--home); }
 .st-card-in.away { border-top: 4px solid var(--away); }
 .st-card-top { display: flex; gap: 8px; align-items: center; }
-.st-card-top img { width: 32px; height: 32px; image-rendering: pixelated; flex: none; }
+.st-card-top img { width: 32px; height: 32px; image-rendering: auto; flex: none; }
 .st-card-id { min-width: 0; }
 .st-card-name { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-card-role { color: var(--text-muted); font-size: .75rem; }
@@ -491,7 +497,7 @@ footer { max-width: 1280px; margin: 0 auto; padding: 16px; color: var(--text-mut
 .st-dugout { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; min-height: 26px; font-size: .75rem; color: var(--text-muted); }
 .st-dugout.away { justify-content: flex-end; }
 .st-dg { display: inline-flex; align-items: center; gap: 2px; }
-.st-dg img { width: 22px; height: 22px; image-rendering: pixelated; }
+.st-dg img { width: 22px; height: 22px; image-rendering: auto; }
 .st-dg-label { margin-right: 3px; text-transform: uppercase; letter-spacing: .04em; font-size: .68rem; }
 /* fixed height so the board doesn't jump as lines change; lines wrap, the oldest get clipped */
 .st-ticker { list-style: none; margin: 0 0 8px; padding: 6px 16px 0; font-family: var(--mono); font-size: .74rem; line-height: 1.35;

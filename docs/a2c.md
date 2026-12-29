@@ -137,7 +137,7 @@ with the non-spatial input. The resulting vector then goes through a fully-conne
 The action output is a fully-connected layer with a softmax activation function forming a distribution over actions. The state-value output 
 is also fully-connected layer but without any activation function. 
 
-![Network architecture](img/architecture.png?raw=true "Network architecture")
+[Network architecture (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/a2c.md)
 
 We used pytorch to implement this policy network:
 
@@ -419,15 +419,15 @@ The training process is plotted as the script runs. Here are the results we got 
 
 ### botbowl-1-v2
 
-![botbowl-1-v2 Results](img/botbowl-1-v2.png?raw=true "botbowl-1-v2 Results")
+[botbowl-1-v2 Results (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/a2c.md)
 
 ### botbowl-3-v2
 
-![botbowl-3-v2 Results](img/botbowl-3-v2.png?raw=true "botbowl-3-v2 Results")
+[botbowl-3-v2 Results (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/a2c.md)
 
 ### botbowl-5-v2
 
-![botbowl-5-v2 Results](img/botbowl-5-v2.png?raw=true "botbowl-5-v2 Results")
+[botbowl-5-v2 Results (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/a2c.md)
 
 Run the script to see if you can reproduce some of the results. Can you find better hyper-parameters or reward shaping rules?
 

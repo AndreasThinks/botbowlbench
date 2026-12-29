@@ -37,3 +37,5 @@ A score here dates from that model's last run. The [replay site](https://botbowl
 
 - [The code](https://github.com/AndreasThinks/botbowlbench) for the game, the tools and the ratings is open source. It builds on [Bot Bowl](https://github.com/njustesen/botbowl) by Niels Justesen and others.
 - [Our own leaderboard](https://botbowlbench.com) has full-length games between more models. Its ratings can't be compared with the ones here.
+
+BotBowl Bench is an independent research benchmark, not affiliated with or endorsed by Games Workshop. Blood Bowl is a trademark of Games Workshop Limited. Apache-2.0 covers the source code, not the artwork or third-party marks.

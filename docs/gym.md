@@ -4,7 +4,7 @@ that will allow for easy integration of reinforcement learning algorithms.
 
 You can run [examples/gym_example.py](examples/gym_example.py) to see a random agent play Blood Bowl through the botbowl 
 Gym environment. The rendering is simplified for faster execution and looks like this:
-![botbowl Gym GUI](https://njustesen.github.io/botbowl/img/gym.png?raw=true "botbowl Gym GUI botbowl-3")
+[botbowl Gym GUI (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/gym.md)
 
 [examples/multi_gym_example.py](examples/multi_gym_example.py) demonstrates how you can run multiple instance of the 
 environment in parallel. Notice, that the render() function doesn't work across multiple processes. Instead a custom 
@@ -51,7 +51,7 @@ The action space is discrete, the action is an int in the range `0 <= action_idx
 will translate `action_idx` into an action type. There are two kinds of action types: **simple action types** and 
 **positional action types**. The positional action types needs a position too, but don't worry the environment takes care of this.
 
-![Single-branch action space](img/action-space.png?raw=true "Single-branch action space")
+[Single-branch action space (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/gym.md)
 
 Default simple action types:
 
@@ -182,7 +182,7 @@ To visualize the feature layers, use the ```feature_layers``` option when callin
 env.render(feature_layers=True)
 ```
 
-![botbowl Gym Feature Layers](img/gym_layers.png?raw=true "botbowl Gym Feature Layers")
+[botbowl Gym Feature Layers (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/gym.md)
 
 ### Non spatial observation
 `info['non_spatial_obs']` provides us with non-spatial observables in a numpy array with `shape=(116,)` and is divided 
@@ -293,7 +293,7 @@ botbowl comes with five environments with various difficulty, use `EnvConf(size=
 - **botbowl-3-v4:** 3 players on a 12x5 pitch
 - **botbowl-1-v4:** 1 player on a 4x3 pitch
 
-![A rendering of __botbowl-3-v2__.](img/gym_3.png?raw=true "A rendering of __botbowl-3-v4__.")
+[A rendering of __botbowl-3-v2__. (upstream documentation)](https://github.com/njustesen/botbowl/blob/main/docs/gym.md)
 
 #### Custom formations 
 This environment only supports fixed formations in its action space. By default there are only a few formations. 

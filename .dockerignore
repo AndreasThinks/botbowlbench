@@ -10,3 +10,7 @@ examples
 !examples/scripted_bot_example.py
 tests
 *.bb
+dist
+*.egg-info
+botbowl/web
+kaggle_task/images

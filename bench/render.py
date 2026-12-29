@@ -4,33 +4,17 @@ Turns botbowl game state into compact, LLM-readable text.
 Everything is rendered from the perspective of one team ("you"). Players are referred to by
 short ids: H<nr> for the home team and A<nr> for the away team (e.g. H3, A7).
 """
-import os
 import re
 from typing import List, Optional
 
 from botbowl.core.model import Square
 from botbowl.core.table import ActionType, OutcomeType, Tile
 
-_LOG_TEXTS = None
+from bench.report_texts import REPORT_TEXTS
 
 
 def _load_log_texts():
-    """Reuse the web UI's report templates (services.js) so the LLM log matches what spectators see."""
-    global _LOG_TEXTS
-    if _LOG_TEXTS is not None:
-        return _LOG_TEXTS
-    path = os.path.join(os.path.dirname(__file__), "..", "botbowl", "web", "static", "js", "services.js")
-    texts = {}
-    try:
-        with open(path, encoding="utf-8") as f:
-            src = f.read()
-        block = src.split("log_texts:", 1)[1].split("log_timouts:", 1)[0]
-        for m in re.finditer(r"""['"]([A-Z_]+)['"]\s*:\s*(['"])(.*?)\2\s*,?\s*$""", block, re.M):
-            texts[m.group(1)] = re.sub(r"</?b>", "", m.group(3))
-    except (OSError, IndexError):
-        pass
-    _LOG_TEXTS = texts
-    return texts
+    return REPORT_TEXTS
 
 
 def pid(player) -> str:

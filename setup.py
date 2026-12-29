@@ -64,6 +64,7 @@ kwargs = {
     'name': 'botbowl',
     'version': '1.1.0',
     'include_package_data': True,
+    'license_files': ['LICENSE', 'ARTWORK.md'],
     'install_requires': install_requires_packages,
     'packages': find_packages(),
     'zip_safe': False
