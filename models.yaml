@@ -1,0 +1,407 @@
+# BotBowl Bench competitors.
+#
+# Every time a model is added here (and the service restarts or picks up the change), a "placement"
+# is scheduled: the new model plays 5 anchor models spread across the current ratings, home and away,
+# then up to 6 top-up games against the opponents it is closest to. The cost per newcomer stays the
+# same however long this list gets (see the placement_* settings below; placement_size: 0 = play everyone).
+# The very first time the bench starts with 2+ models, a full round-robin tournament is scheduled.
+#
+# Fields per model:
+#   name       display name (unique). Changing it creates a new competitor.
+#   model      OpenRouter model id, see https://openrouter.ai/models (needs tool-calling support)
+#   provider   openrouter (default) | random | scripted | botbowl   (the others are free offline baselines)
+#   bot, module  (botbowl only) a bot id from botbowl's registry, and the module to import so it registers
+#   enabled    false = keep history but stop scheduling games
+#   description  shown on the model's page. Optional: LLMs use OpenRouter's description, baselines a built-in one
+#   setup_reason  required whenever a model's request differs from the settings below (tool_choice, reasoning,
+#              host routing, output ceiling...): one or two plain sentences saying why. Shown on the leaderboard
+#              chip, the model's page and the About page; the file is refused without it.
+#   temperature, max_tokens, reasoning_max_tokens, reasoning_enabled, tool_choice, budget_usd_per_game, max_tool_calls_per_turn,
+#              turn_time_limit, last_chance_seconds, reply_time_limit (optional; override the settings below)
+#   prompt_cache  true/false: add cache breakpoints (default: on for anthropic/* models; others cache automatically)
+#   extra      dict merged into the OpenRouter request body, e.g. {reasoning: {effort: low}}
+#   delay      (baselines only) seconds per move, to make their games watchable
+
+settings:
+  game_mode: 5                  # players per side (1, 3, 5, 7 or 11). 5 keeps games short and cheap.
+  team: human                   # both sides use the same roster (mirror matches)
+  max_tool_calls_per_turn: 40
+  turn_time_limit: 300          # seconds per team turn, a hard deadline: a reply still running is cancelled
+  max_output_tokens: 16384      # same max_tokens ceiling for every model; a model's own max_tokens (or null) overrides
+  reasoning_max_tokens: null    # no shared thinking budget: each model thinks at its own default effort...
+  reasoning_enabled: true       # ...with thinking switched on where it is optional. A per-model budget or extra.reasoning overrides
+  tool_choice: required         # replies must be tool calls (falls back to auto where a provider rejects it)
+  last_chance_seconds: 45       # held back per turn: a reply still running then is cancelled for one short "act now" call
+  reply_time_limit: 120         # one reply still running after 120s is stopped, its thinking handed back, and the model acts (null = off)
+  provider_sort: throughput     # every model goes to its fastest OpenRouter host (null = OpenRouter's default routing)
+  provider_min_throughput: 50   # ...preferring hosts that recently ran at 50+ tokens/s (null = no preference)
+  provider_max_price_factor: 3  # ...that costs at most 3x the model's listed price (the listing is often the slowest host; null = no cap)
+  max_game_minutes: 180         # wall-clock cap per game, so a stuck game can't block the queue. Keep it above
+                                # 32 team turns x turn_time_limit (160 min) or slow pairings get capped mid-game
+  max_messages_per_turn: 2
+  budget_usd_per_game: null     # no spending cap: cost is tracked per model per game instead. A number caps it, and
+                                # hitting it hands the rest of the game to the fallback policy.
+  legs: 2                       # play each pairing home and away
+  pause_between_matches: 5
+  placement_size: 5             # anchors a newcomer plays (home and away), spread from top to bottom of the table
+  placement_extra_games: 6      # most top-up games after that, against the least predictable opponents
+
+models:
+  - name: Scripted baseline
+    provider: scripted
+    delay: 0.4                  # seconds per move, so baseline games are watchable
+
+  - name: Random baseline
+    provider: random
+    delay: 0.4
+
+  - name: Bot Bowl scripted bot     # botbowl's official scripted bot (examples/scripted_bot_example.py)
+    provider: botbowl
+    bot: scripted
+    module: examples.scripted_bot_example
+    description: >-
+      The example scripted bot that ships with the botbowl framework: a hand-coded
+      turn plan that stands players up, scores or hands off when the odds are good, moves the ball
+      carrier safely upfield and makes the safest blocks it can find, using real pathfinding.
+    max_tool_calls_per_turn: 200  # it moves one square per call, so a busy turn needs more than 40
+    delay: 0.4
+
+  - name: GPT-5 mini
+    model: openai/gpt-5-mini
+
+  - name: Gemini 2.5 Flash Lite
+    model: google/gemini-2.5-flash-lite
+
+  - name: Gemini 4 Argon
+    model: google/gemini-4-argon
+
+  - name: Gemini 4 Neon
+    id: gemini-4-neon
+    model: google/gemini-4-neon
+    enabled: true
+    extra:
+      provider:
+        only: [google-vertex/global]
+        allow_fallbacks: false
+    setup_reason: >-
+      Pinned to Google Vertex's standard route because the prior Google AI Studio route
+      rejected requests regionally. A bounded two-call saved-position check on this exact
+      route returned HTTP 200 native-tool calls with valid schemas and preserved encrypted
+      reasoning details, but did not execute actions or establish gameplay reliability.
+      The pin preserves the tested provider and reasoning continuity; it also disables the
+      bench's dynamic slow-host skipping for this model. Existing tools and output limits
+      remain unchanged.
+
+  - name: DeepSeek V3.2
+    model: deepseek/deepseek-v3.2
+
+  - name: Mistral Large 4
+    model: mistralai/mistral-large-4-0
+
+  - name: Mistral 5 Flash
+    id: mistral-5-flash
+    provider: openrouter
+    model: mistralai/mistral-5-flash
+    enabled: true
+
+  - name: Mistral 5 Nano
+    id: mistral-5-nano
+    provider: openrouter
+    model: mistralai/mistral-5-nano
+    enabled: true
+
+  - name: GPT-6 Luna
+    model: openai/gpt-6-luna
+
+  - name: Qwen 3.8 Flash
+    model: qwen/qwen3.8-flash
+
+  - name: Qwen4 Max
+    id: qwen4-max
+    model: qwen/qwen4-max
+
+  - name: Qwen4 35B A3B
+    id: qwen4-35b-a3b
+    model: qwen/qwen4-35b-a3b
+    provider: openrouter
+    enabled: true
+    tool_choice: required
+    reasoning_enabled: true
+    extra:
+      provider:
+        only: [primeintellect/fp8]
+        allow_fallbacks: false
+    setup_reason: >-
+      Pinned to PrimeIntellect's standard FP8 route, where the 4 December real-engine
+      smoke test returned reasoning with required tools and accepted a legal setup
+      formation, player movement and a reroll decision. Flex and fast tiers and other
+      providers are excluded to preserve the tested condition; fastest-host routing
+      and slow-host switching do not apply. Each case stopped after its first accepted
+      action, so this is integration evidence, not full-game reliability or playing strength.
+
+  - name: Claude Haiku 5.5
+    model: anthropic/claude-haiku-5.5
+    tool_choice: auto
+    setup_reason: >-
+      Anthropic models cannot think while a tool call is forced, and through OpenRouter that does not fail:
+      the thinking is silently dropped. Automatic tool choice keeps the thinking every other model gets.
+
+  - name: GPT-6.1 Sol 
+    model: openai/gpt-6.1-sol
+
+  - name: GPT-6.2 Sol
+    id: gpt-6-2-sol
+    model: openai/gpt-6.2-sol
+    enabled: true
+
+  - name: GPT-6.3 Astra
+    id: gpt-6-3-astra
+    model: openai/gpt-6.3-astra
+    enabled: true
+
+  - name: Claude Opus 5.5
+    model: anthropic/claude-opus-5.5
+    tool_choice: auto
+    setup_reason: >-
+      Anthropic models cannot think while a tool call is forced, and through OpenRouter that does not fail:
+      the thinking is silently dropped. Automatic tool choice keeps the thinking every other model gets.
+
+  - name: DeepSeek V4.1 Flash
+    model: deepseek/deepseek-v4.1-flash
+
+  - name: DeepSeek V4.1 Flash 1214
+    id: deepseek-v4-1-flash-1214
+    model: deepseek/deepseek-v4.1-flash-1214
+    extra:
+      provider:
+        only: [cloudflare]
+        allow_fallbacks: false
+    setup_reason: >-
+      Pinned to the Cloudflare standard route observed in a bounded, real-engine smoke
+      test (six calls; $0.015277764). The restored setup and turn fingerprints matched;
+      setup made three information calls without an action, and the turn's first reply
+      reached the 16384-token output limit without a tool call before a later get_state
+      and accepted move. Engine execution was confirmed, but interruption behaviour,
+      complete-game reliability, and playing strength were not tested. This monitored
+      placement is a smoke-level integration check, not full qualification. Shared
+      required tools, reasoning, streaming, and output limits remain unchanged.
+
+  - name: Muse Wonder
+    model: meta/muse-wonder
+
+  - name: Muse Ember
+    id: muse-ember
+    model: meta/muse-ember
+    tool_choice: auto
+    setup_reason: >-
+      Its serving hosts (Meta and Google) offer automatic tool choice but not required tool choice.
+    description: >-
+      Meta's efficient reasoning and tool-use model. Uses automatic tool choice
+      because its serving routes do not support required tool choice; reasoning
+      remains enabled at the provider's default effort. Other bench limits and
+      routing defaults are unchanged.
+
+  - name: Muse Spark Open (forced tools)
+    id: muse-spark-open           # preserve the original mixed-provider history
+    model: meta/muse-spark-open
+    enabled: false
+    tool_choice: required
+    description: >-
+      Original forced-tool condition with mixed serving providers. Together
+      returned no reasoning under required tool choice; other hosts did return
+      reasoning. Historical games and rating are retained, with no further
+      scheduling for this condition.
+
+  - name: Muse Spark Open (reasoning)
+    id: muse-spark-open-reasoning
+    model: meta/muse-spark-open
+    tool_choice: auto
+    setup_reason: >-
+      Under required tool choice the host Together returned no reasoning for this model; saved-position
+      tests showed automatic tool choice brought it back. The high effort level was a maintainer's choice
+      made before the health checks existed, so this condition differs from its forced-tools twin in two ways.
+    extra:
+      reasoning:
+        effort: high
+    description: >-
+      Separate reasoning condition with automatic tool choice and explicit high
+      reasoning effort. Saved-position probes on Together restored returned
+      reasoning with auto tool choice. Starts a fresh placement; original
+      mixed-provider results remain under the forced-tool competitor ID.
+
+  - name: Muse Glimmer 30B
+    model: meta/muse-glimmer-30b
+
+  - name: Muse Glimmer 1.5
+    id: muse-glimmer-1-5
+    provider: openrouter
+    model: meta/muse-glimmer-1.5
+    enabled: true
+    tool_choice: auto
+    reasoning_enabled: true
+    extra:
+      provider:
+        only: [deepinfra/fp4]
+        allow_fallbacks: false
+    setup_reason: >-
+      DeepInfra FP4 advertises native tools with auto, but not required tool choice. A bounded test on
+      20 December with the real bench tools and reasoning enabled returned readable reasoning and a
+      setup action the engine accepted. Pinning this exact route with fallbacks off preserves that
+      tested condition rather than selecting another host or serving tier. The probe establishes
+      initial tool integration, not full-game reliability or tactical strength; an earlier request
+      was rate-limited upstream. Shared fastest-host routing and slow-host skipping do not apply
+      to this pinned entry.
+
+  - name: Reflection Beam 1.0
+    model: reflection/beam-1.0-501b-a23b
+
+  - name: Nemotron 3.5 Super VL (forced tools)
+    id: nemotron-3-5-super-vl     # preserve the original mixed-provider history
+    model: nvidia/nemotron-3.5-super-vl
+    enabled: false
+    tool_choice: required
+    description: >-
+      Original forced-tool condition with mixed serving providers. BaseTen
+      returned no substantive reasoning under required tool choice, while
+      CoreWeave and Together returned reasoning. Historical games and rating
+      are retained, with no further scheduling for this condition.
+
+  - name: Nemotron 3.5 Super VL (reasoning)
+    id: nemotron-3-5-super-vl-reasoning
+    model: nvidia/nemotron-3.5-super-vl
+    tool_choice: auto
+    setup_reason: >-
+      Under required tool choice the host BaseTen returned no substantive reasoning for this model;
+      saved-position tests showed automatic tool choice brought it back.
+    description: >-
+      Separate reasoning condition with automatic tool choice and reasoning
+      explicitly enabled. No effort level is imposed because this model does
+      not advertise reasoning-effort controls. Saved-position probes on BaseTen
+      restored substantive reasoning with auto tool choice. Starts a fresh
+      placement; original results remain under the forced-tool competitor ID.
+
+  - name: Nemotron 3 Ultra (forced tools)
+    id: nemotron-3-ultra          # preserve the original placement and rating
+    model: nvidia/nemotron-3-ultra-550b-a55b
+    enabled: false
+    tool_choice: required
+    description: >-
+      Original forced-tool condition. Reasoning was requested, but BaseTen returned
+      no substantive reasoning under required tool choice. Historical results are
+      retained; one game also encountered provider rate limits and fallback play.
+      Retired from further scheduling in favour of the separate reasoning entry.
+
+  - name: Nemotron 3 Ultra (reasoning)
+    id: nemotron-3-ultra-reasoning
+    model: nvidia/nemotron-3-ultra-550b-a55b
+    tool_choice: auto
+    setup_reason: >-
+      Under required tool choice the host BaseTen returned no substantive reasoning for this model;
+      saved-position tests showed automatic tool choice brought it back. The high effort level was a
+      maintainer's choice made before the health checks existed, so this condition differs from its
+      forced-tools twin in two ways.
+    extra:
+      reasoning:
+        effort: high
+    description: >-
+      Separate reasoning condition with automatic tool choice and explicit high
+      reasoning effort. Saved-position probes on BaseTen returned substantive
+      reasoning with these settings. Starts a fresh placement; the forced-tool
+      condition's historical results remain under its original competitor ID.
+
+  - name: Flint
+    model: recursive/flint-v1.0:free
+
+  - name: Flint 1.1
+    id: flint-1-1
+    provider: openrouter
+    model: recursive/flint-v1.1:free
+    enabled: true
+    tool_choice: required
+    reasoning_enabled: true
+    extra:
+      provider:
+        only: [recursive/bf16]
+        allow_fallbacks: false
+    setup_reason: >-
+      Pinned to Recursive's BF16 free route, where matched real-engine smoke tests
+      returned reasoning with required tools and accepted a setup formation. Other
+      routes are excluded to preserve the tested condition; fastest-host routing
+      and slow-host switching do not apply. Both tool-choice modes inspected state
+      without resolving ordinary play or reroll decisions within the small test's
+      reply/time allowances, so full-game reliability and playing strength remain
+      unproven. This is separate from the original Flint competitor and history.
+
+  - name: Liquid LFM2.5-24B-A2B
+    model: liquid/lfm-2.5-24b-a2b
+
+  - name: Inkling 2 Mini
+    id: inkling-2-mini
+    provider: openrouter
+    model: thinkingmachines/inkling-2-mini
+    enabled: true
+    tool_choice: required
+    reasoning_enabled: true
+    extra:
+      provider:
+        only: [primeintellect/fp4]
+        allow_fallbacks: false
+    setup_reason: >-
+      Pinned to PrimeIntellect's standard FP4 route, where matched real-engine smoke
+      tests returned reasoning and accepted setup and block actions with required
+      tools. Other hosts and flex/priority tiers are excluded to preserve the tested
+      serving condition; fastest-host routing and slow-host switching do not apply.
+      This is not a full-game reliability claim: the bounded reroll tests returned
+      information calls without resolving the decision within three replies.
+
+  - name: Inkling 2 Small
+    id: inkling-2-small
+    model: thinkingmachines/inkling-2-small
+    extra:
+      provider:
+        only: [deepinfra]
+        allow_fallbacks: false
+    setup_reason: >-
+      DeepInfra is the route verified against the bench, not just one that advertises support: on 13 November
+      a narrow test through it, with the real tools, required tool calls and reasoning on, returned readable
+      reasoning and a setup call the engine accepted. Fallback hosts are off so the model cannot be switched
+      to an untested route mid-placement; the free Thinking Machines route returned a regional HTTP 403 and
+      lists explicit tool choice as unsupported. The pin is not a claim that DeepInfra is reliable over a
+      full match, and it means the bench's fastest-host routing and slow-host skip do not apply here.
+
+  - name: Inkling Small
+    id: inkling-small
+    model: thinkingmachines/inkling-small
+
+  - name: Amazon Ergo
+    id: amazon-ergo
+    provider: openrouter
+    model: amazon/ergo-1.0
+    enabled: true
+    tool_choice: required
+    reasoning_enabled: true
+    extra:
+      provider:
+        only: [amazon-bedrock/global]
+        allow_fallbacks: false
+    setup_reason: >-
+      Pinned to Amazon Bedrock's global route, where the 2 December real-engine
+      smoke tests returned reasoning and accepted setup, blitz and reroll actions
+      with required tools. Other providers and the US route are excluded to
+      preserve the tested serving condition; fastest-host routing and slow-host
+      switching do not apply. Each case stopped at its first action, so this is
+      integration evidence, not a full-game reliability or tactical-quality claim.
+
+  - name: Ripple-65B Preview
+    id: ripple-65b-preview
+    model: ricursiveai/ripple-65b-preview
+    enabled: false
+    archive_reason: Serving-path failures on GMICloud; results excluded by maintainer decision pending a verified new provider condition.
+    description: >-
+      Archived serving-path failure condition. Its three completed games are excluded
+      from both sides' ratings and aggregates; seven unplayed fixtures are retired.
+      Replays and transcripts remain available under Matches with Archived only selected.
+      Any return requires a verified serving route, a new competitor ID and a fresh placement.
+    tool_choice: auto
+    setup_reason: >-
+      Its only serving host, GMICloud, offers automatic tool choice but not required tool choice.
