@@ -258,6 +258,21 @@ models:
     model: moonshotai/kimi-k3.2-flash
     enabled: true
 
+  - name: Nex-IC
+    id: nex-ic
+    provider: openrouter
+    model: nex-agi/nex-ic
+    enabled: true
+    extra:
+      provider:
+        only: [nex-agi/fp8]
+        allow_fallbacks: false
+    setup_reason: >-
+      Nex-IC uses the Nex AGI FP8 route tested with the standard reasoning and required tool
+      settings. The engine accepted a player placement, a blitz and a reroll decision in three
+      isolated positions. This checks integration, not full-game reliability or playing strength.
+      Pinning the route disables host switching and slow-host skipping.
+
   - name: INTELLECT-4
     id: intellect-4
     provider: openrouter
