@@ -208,8 +208,12 @@ def create_app(start_scheduler: bool = True) -> Flask:
 
     @app.route("/about")
     def about_page():
+        return render_template("about.html", page="about", settings=bench.settings, protocol=version.PROTOCOL_VERSION)
+
+    @app.route("/methodology")
+    def methodology_page():
         s = bench.settings
-        return render_template("about.html", page="about", settings=s, defaults=config.DEFAULT_SETTINGS,
+        return render_template("methodology.html", page="about", settings=s, defaults=config.DEFAULT_SETTINGS,
                                thresholds=tripwire.THRESHOLDS, signals=tripwire.SIGNALS,
                                health_version=tripwire.HEALTH_VERSION, protocol=version.PROTOCOL_VERSION,
                                exceptions=inference_exceptions())
