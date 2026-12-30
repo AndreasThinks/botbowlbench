@@ -7,7 +7,7 @@ const chrome = process.env.CHROME_BIN || '/usr/bin/google-chrome';
 
 module.exports = defineConfig({
   testDir: '.',
-  testMatch: ['analytics.spec.js', 'theme.spec.js'],
+  testMatch: ['analytics.spec.js', 'theme.spec.js', 'catchup.spec.js'],
   workers: 1,
   timeout: 30000,
   use: {

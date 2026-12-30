@@ -13,6 +13,7 @@ from flask import (Flask, Response, abort, jsonify, render_template, request, se
 
 from bench import community, config, db, export, kaggle_pool, kaggle_store, model_info, ratings, repairs, version
 from bench import health as tripwire
+from bench.link_cards import LinkCards, jpeg
 from bench.scheduler import get_bench
 from bench.storage import frame_json, load_frames, load_timeline
 from bench.transcript import transcript_path
@@ -178,9 +179,27 @@ def create_app(start_scheduler: bool = True) -> Flask:
             abort(403)
 
     # ---- pages ---------------------------------------------------------------------------------
+    cards = LinkCards(bench, rankings)
+
     @app.route("/")
     def home():
-        return render_template("home.html", page="home")
+        live = db.row("SELECT id FROM matches WHERE status='running' ORDER BY started_at DESC LIMIT 1")
+        return render_template("home.html", page="home", card=cards.metadata(live and live["id"], "/"))
+
+    @app.route("/preview/site.jpg")
+    def site_card():
+        return Response(jpeg('{"kind":"site"}', ()), mimetype="image/jpeg",
+                        headers={"Cache-Control": "public, max-age=3600"})
+
+    @app.route("/preview/<match_id>/<key>.jpg")
+    def match_card(match_id, key):
+        if len(key) != 20 or any(c not in "0123456789abcdef" for c in key):
+            abort(404)
+        image, exact = cards.image(match_id, key)
+        if not image:
+            abort(404)
+        return Response(image, mimetype="image/jpeg",
+                        headers={"Cache-Control": "public, max-age=86400" if exact else "no-store"})
 
     @app.route("/leaderboard")
     def leaderboard_page():
@@ -196,9 +215,10 @@ def create_app(start_scheduler: bool = True) -> Flask:
 
     @app.route("/match/<match_id>")
     def match_page(match_id):
-        if db.row("SELECT id FROM matches WHERE id=?", (match_id,)) is None:
+        card = cards.metadata(match_id, request.path)
+        if card is None:
             abort(404)
-        return render_template("match.html", page="match", match_id=match_id)
+        return render_template("match.html", page="match", match_id=match_id, card=card)
 
     @app.route("/models/<model_id>")
     def model_page(model_id):
