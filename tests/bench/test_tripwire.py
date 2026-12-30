@@ -776,7 +776,7 @@ def test_pages_render_health(seeded_app):
 
 
 def test_about_page_explains_the_implemented_policy(seeded_app):
-    html = seeded_app.get("/about").get_data(as_text=True)
+    html = seeded_app.get("/methodology").get_data(as_text=True)
     text = " ".join(html.split())
     for needle in ["180 min", "since the last successful game action", "Bot Bowl scripted bot",
                    "16,384", "300 s", "120 s", "45 s",
@@ -793,7 +793,7 @@ def test_about_page_explains_the_implemented_policy(seeded_app):
 
 
 def _about_text(client):
-    html = client.get("/about").get_data(as_text=True)
+    html = client.get("/methodology").get_data(as_text=True)
     return html, " ".join(html.split())
 
 
@@ -902,9 +902,12 @@ def test_about_keeps_live_data_exceptions_and_board(seeded_app):
     assert "made-up numbers, not from real games" in board
     for k in "RPLSH":
         assert f'id="signal-{k}"' in html
-    for n, label in enumerate(["The game", "A turn", "Watch", "Ratings", "House rules", "Exceptions and fallbacks",
-                               "Health checks", "Fine print"], 1):
+    for n, label in enumerate(["The request", "House rules", "Exceptions and fallbacks", "Health checks", "Fine print"], 1):
         assert f"{n:02d} · {label}" in text, label
+    about = seeded_app.get("/about").get_data(as_text=True)
+    for n, label in enumerate(["The game", "A turn", "Ratings", "Fair play", "Take part"], 1):
+        assert f"{n:02d} · {label}" in about, label
+    assert 'href="/methodology"' in about and 'href="/community"' in about
 
 
 def test_about_request_values_follow_the_settings(seeded_app):
@@ -922,7 +925,7 @@ def test_about_request_values_follow_the_settings(seeded_app):
 
 def test_new_files_have_no_em_dashes():
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    for rel in ("bench/health.py", "bench/templates/about.html", "bench/static/about.css", "bench/static/about.js",
+    for rel in ("bench/health.py", "bench/templates/about.html", "bench/templates/methodology.html", "bench/static/about.css", "bench/static/about.js",
                 "bench/static/health.js", "bench/docs/HEALTH.md"):
         with open(os.path.join(root, rel), encoding="utf-8") as f:
             assert "\u2014" not in f.read(), rel

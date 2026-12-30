@@ -52,7 +52,7 @@ const BBHealth = (() => {
       h("div", { class: "setup-v" }, ...parts),
       st.default ? null : h("p", { class: "setup-why" }, h("b", {}, "Why: "), st.reason || "No reason recorded."),
       h("p", { class: "muted setup-more" }, st.default ? "The same request every model gets. " : "Everything else is the same request every model gets. ",
-        h("a", { href: "/about#exceptions" }, "House request and exceptions")));
+        h("a", { href: "/methodology#exceptions" }, "House request and exceptions")));
   }
 
   function stateTag(state) {
@@ -158,7 +158,7 @@ const BBHealth = (() => {
         s.change ? h("pre", { class: "hyaml" }, `- name: ${model.name} (auto tools)\n  id: ${s.suggested_id}\n  model: ${model.model}\n  tool_choice: auto`) : null));
     }
     parts.push(h("p", { class: "muted hnote" }, "These signals describe the serving route, not playing strength. ",
-      h("a", { href: "/about#health" }, "How the health checks work"), " · ", h("a", { href: "/api/health" }, "rules as JSON")));
+      h("a", { href: "/methodology#health" }, "How the health checks work"), " · ", h("a", { href: "/api/health" }, "rules as JSON")));
     el.replaceChildren(...parts);
   }
 

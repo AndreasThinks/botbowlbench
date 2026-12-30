@@ -495,7 +495,7 @@ def test_web_endpoints(bench_env):
     m = b.next_match()
     b.play(m)
     c = app.test_client()
-    for url in ["/", "/leaderboard", "/tournaments", "/tournaments/1", "/about", "/bench-static/board.js", f"/match/{m['id']}",
+    for url in ["/", "/leaderboard", "/tournaments", "/tournaments/1", "/about", "/methodology", "/bench-static/board.js", f"/match/{m['id']}",
                 "/models/random-baseline", "/health", "/api/status", "/api/leaderboard", "/api/tournaments",
                 "/api/tournaments/1", f"/api/matches/{m['id']}", f"/api/matches/{m['id']}/events",
                 f"/api/matches/{m['id']}/state", f"/replays/{m['id']}", f"/steps/{m['id']}/0/5",

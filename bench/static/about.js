@@ -17,6 +17,9 @@
     if (!t.hasAttribute("tabindex")) t.setAttribute("tabindex", "-1");
     t.focus({ preventScroll: true });
   });
+  // sections that moved from About to Methodology keep their old links working
+  const MOVED = /^#(rules|exceptions|health|fineprint|case|evidence-detail|fb-[a-z]+|signal-[A-Z])$/;
+  if (location.pathname === "/about" && MOVED.test(location.hash)) location.replace("/methodology" + location.hash);
   const opened = location.hash && document.getElementById(location.hash.slice(1));
   if (opened && opened.tagName === "DETAILS") opened.open = true;
 
@@ -38,7 +41,7 @@
   const LABEL = { flagged: "flagged", clear: "clear", warming_up: "warming up", unmeasured: "not measured yet",
     not_applicable: "baselines (not applicable)" };
   const live = document.getElementById("ab-health-live");
-  api("/api/health").then((d) => {
+  if (live) api("/api/health").then((d) => {
     const conds = Object.entries(d.conditions).filter(([, c]) => c.enabled || c.status === "flagged" || c.hold);
     const counts = {};
     conds.forEach(([, c]) => (counts[c.status] = (counts[c.status] || 0) + 1));
