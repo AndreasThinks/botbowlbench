@@ -70,6 +70,7 @@ const API = {{ (api_base or "/api/matches/" ~ match_id)|tojson }};
 // a community entry's game: a Kaggle replay listed under /community/<entry>
 const COMMUNITY = {{ (community or none)|tojson }};
 let match = null, events = [], lastId = 0, boardMode = null;
+let catchupStarted = false, catchingUp = false;
 const FRAME_SPEED_DEFAULT = 2;
 
 const names = () => ({ home: match ? match.home_name : "Home", away: match ? match.away_name : "Away" });
@@ -82,7 +83,8 @@ const stadium = BBBoard.create(document.getElementById("stadium"), {
   }),
   frameUrl: (id, i) => `${API}/frames/${i}`,
   onLog: () => toLatest(),
-  badge: () => boardMode === "live" ? h("span", { class: "badge live" }, "● LIVE")
+  badge: () => catchingUp ? h("span", { class: "badge", role: "status" }, "CATCHING UP · NOT LIVE")
+    : boardMode === "live" ? h("span", { class: "badge live" }, "● LIVE")
     : boardMode === "replay" ? h("span", { class: "badge" }, "REPLAY") : null,
   
 });
@@ -92,13 +94,25 @@ function setBoard(mode) {
   boardMode = mode;
   const note = document.getElementById("board-note");
   if (mode === "live") {
+    if (!catchupStarted && !KAGGLE && !COMMUNITY && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      catchupStarted = true; catchingUp = true;
+      note.textContent = "Catching up on the last play…";
+      stadium.catchUp(MATCH_ID).finally(() => {
+        catchingUp = false;
+        if (boardMode === "live" && match.status === "running") { boardMode = null; setBoard("live"); }
+      });
+      return;
+    }
     stadium.live(MATCH_ID);
     note.textContent = "Live — the board updates as the models act. Hover or tap a player for their stats; click to pin.";
   } else if (mode === "replay") {
+    catchingUp = false;
     stadium.stop();
     note.textContent = "Hover or tap a player for their stats. Keys: Space play/pause · ← → step · Shift+← → jump a turn. On the scrubber, ▲ marks touchdowns and ticks mark turns.";
     initReplay();
   } else {
+    catchingUp = false;
+    stadium.stop();
     document.getElementById("stadium").innerHTML = '<div class="stadium-empty">The board appears when the match kicks off.</div>';
     note.textContent = "";
   }

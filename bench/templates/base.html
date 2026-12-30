@@ -5,6 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}BotBowl Bench{% endblock %}</title>
   <meta name="description" content="LLMs coach fantasy football teams against each other through MCP tools. Live games, Elo rankings and play-style stats.">
+  {% if card %}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="BotBowl Bench">
+  <meta property="og:url" content="{{ card.url }}">
+  <meta property="og:title" content="{{ card.title }}">
+  <meta property="og:description" content="{{ card.description }}">
+  <meta property="og:image" content="{{ card.image }}">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="{{ card.alt }}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ card.title }}">
+  <meta name="twitter:description" content="{{ card.description }}">
+  <meta name="twitter:image" content="{{ card.image }}">
+  <meta name="twitter:image:alt" content="{{ card.alt }}">
+  {% endif %}
   <link rel="icon" href="/bench-static/favicon.svg?v=2" type="image/svg+xml">
   <link rel="icon" href="/bench-static/favicon-32.png?v=2" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="/bench-static/apple-touch-icon.png?v=2">

@@ -909,24 +909,57 @@ const BBBoard = (() => {
     window.addEventListener("resize", () => { if (lastGame) holdHeight(); });
 
     // live mode: poll the match's latest state (the server answers 304 when nothing changed)
-    let liveTimer = null;
+    let liveTimer = null, liveEpoch = 0;
     function live(matchId, onState) {
       stop();
+      const epoch = liveEpoch;
       hist = [];
       const tick = () => fetch(`/api/matches/${matchId}/state`, { cache: "no-cache" }).then((r) => {
+        if (epoch !== liveEpoch) return null;
         if (!r.ok) throw new Error(r.status);
         const tag = r.headers.get("ETag");
         if (tag && tag === lastKey) return null;
         lastKey = tag;
         return r.json();
       }).then((g) => {
+        if (epoch !== liveEpoch) return;
         // states arrive at most every 800ms, so moves are animated briskly
         if (g) { render(g, { contiguous: true, speed: 2.5 }); onState && onState(g); }
         if (!(g && g.state.game_over)) liveTimer = setTimeout(tick, 800);
-      }).catch(() => { liveTimer = setTimeout(tick, 3000); });
+      }).catch(() => { if (epoch === liveEpoch) liveTimer = setTimeout(tick, 3000); });
       tick();
     }
-    function stop() { clearTimeout(liveTimer); }
+    let catchController;
+    function stop() { liveEpoch++; clearTimeout(liveTimer); catchController?.abort(); }
+
+    // Briefly show the most recent consecutive recorded decisions, then return to the live feed.
+    async function catchUp(matchId) {
+      stop();
+      const controller = catchController = new AbortController();
+      const { signal } = controller;
+      const limit = setTimeout(() => controller.abort(), 5000);
+      const api = `/api/matches/${matchId}`;
+      async function load(path) {
+        const r = await fetch(api + path, {signal});
+        if (!r.ok) throw new Error('Catch-up unavailable');
+        return r.json();
+      }
+      try {
+        const {frames, live} = await load('/timeline');
+        if (!live || frames < 2) return;
+        const count = Math.min(4, frames);
+        const games = await Promise.all(Array.from({length:count}, (_, i) => load(`/frames/${frames-count+i}`)));
+        for (const [i, game] of games.entries()) {
+          if (signal.aborted) break;
+          const ms = render(game, {contiguous:i>0, speed:2});
+          await new Promise(resolve => {
+            const timer = setTimeout(resolve, Math.max(420, ms || 0));
+            signal.addEventListener('abort', () => {clearTimeout(timer); resolve();}, {once:true});
+          });
+        }
+      } catch (_) { /* No replay available: fall through to normal polling. */ }
+      finally { clearTimeout(limit); controller.abort(); }
+    }
 
     // replay mode: fetch recorded frames (immutable, cached by the browser) with a small prefetch window.
     // Resolves to how long the frame's movement animation runs, so playback can wait for it.
@@ -949,7 +982,7 @@ const BBBoard = (() => {
       return p;
     }
 
-    return { render, live, stop, frame };
+    return { render, live, stop, frame, catchUp };
   }
 
   return { create };
