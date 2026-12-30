@@ -198,7 +198,7 @@ class LinkCards:
             ratings = [elo.get(game[s + "_model"], {}).get("elo") for s in ("away", "home")]
             if all(x is not None for x in ratings):
                 card["headline"] = f"{ratings[0]:.0f} v {ratings[1]:.0f} Elo"
-        text = json.dumps(card, sort_keys=True)
+        text = json.dumps(dict(card, artwork_version=2), sort_keys=True)
         key = hashlib.sha256(text.encode() + b"".join(blobs)).hexdigest()[:20]
         with self.lock:
             self.saved[mid, key] = (text, blobs)
@@ -217,7 +217,7 @@ class LinkCards:
                 else dict(
                     title="BotBowl Bench",
                     description="AI coaches play fantasy football. Watch matches and replays.",
-                    image=base + "/preview/site.jpg",
+                    image=base + "/preview/site.jpg?v=2",
                     url=base + "/",
                     alt="BotBowl Bench",
                 )

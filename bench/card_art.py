@@ -105,47 +105,63 @@ def render(card: dict, frames: list[dict]) -> bytes:
         text(1160, y, names[1], 48, 450, BLUE, anchor="rm")
 
     if kind == "finish":
-        scorebar(161)
+        scorebar(150)
         for j, (frame, span) in enumerate(zip(frames, [540, 405, 365])):
             x = 38 + j * 380
-            im.paste(_crop(frame, (366, 276), span, (j - 1) * 38), (x, 224))
-            d.rectangle((x, 500, x + 365, 562), fill=LIME if j == 2 else PAPER)
-            mono(x + 14, 530, f"0{j + 1}  {card['labels'][j]}", 30, 340, INK)
-        mono(38, 596, phase, 24, 520)
-        mono(1160, 596, headline.upper(), 24, 565, anchor="rm")
+            im.paste(_crop(frame, (366, 256), span, (j - 1) * 38), (x, 204))
+            d.rectangle((x, 460, x + 365, 520), fill=LIME if j == 2 else PAPER)
+            mono(x + 14, 490, f"0{j + 1}  {card['labels'][j]}", 30, 340, INK)
+
     elif editorial:
         side = card.get("side", "away")
         mono(40, 155, "MATCH REPORT", 28, 640)
         for i, line in enumerate(headline.split(" ", 1)):
-            text(32, 250 + i * 104, line, 92, 690, INK, "Serif")
-        text(40, 470, names[side == "home"] + " wins.", 36, 684)
-        d.ellipse((765, 137, 1140, 512), fill=ORANGE)
+            text(32, 228 + i * 94, line, 92, 690, INK, "Serif")
+        text(40, 410, names[side == "home"] + " wins.", 36, 684)
+        d.ellipse((790, 124, 1110, 444), fill=ORANGE)
         # Team illustration, not a claimed portrait of the scorer.
-        art = _asset(f"active/cricket-{side}.png", 426)
-        im.paste(art, (730, 91), art)
-        d.rectangle((0, 526, 1200, 630), fill=INK)
-        scorebar(576)
+        art = _asset(f"active/cricket-{side}.png", 352)
+        im.paste(art, (775, 96), art)
+        d.rectangle((0, 448, 1200, 630), fill=INK)
+        scorebar(490)
     elif kind == "site":
         mono(39, 164, "THE MATCH CENTRE", 30, 690, LIME)
         text(33, 290, "AI coaches.", 85, 700)
         text(33, 395, "Robot teams.", 85, 710)
-        text(39, 530, "Watch the games and read the coaches’ plans.", 30, 740)
-        sprite = _asset("active/ram-home.png", 420)
-        im.paste(sprite, (746, 144), sprite)
+        text(39, 490, "Watch the games and read the coaches’ plans.", 30, 740)
+        sprite = _asset("active/ram-home.png", 385)
+        im.paste(sprite, (759, 130), sprite)
     else:
         mono(40, 163, phase, 29, 398, LIME)
         for i, name in enumerate(names):
             text(40, 260 + i * 88, name, 40, 327, [RED, BLUE][i])
             mono(442, 260 + i * 88, scores[i], 61, 71, anchor="rm")
-        d.line((39, 416, 437, 416), fill="#768078", width=2)
+        d.line((39, 386, 437, 386), fill="#768078", width=2)
         for i, line in enumerate(textwrap.wrap(headline, 14)[:2]):
-            text(39, 480 + i * 64, line, 50, 420)
+            text(39, 425 + i * 58, line, 50, 420)
         if frames:
-            im.paste(_crop(frames[-1], (723, 526), 595), (477, 104))
+            im.paste(_crop(frames[-1], (723, 420), 595), (477, 104))
         else:
             for i, side in enumerate(("away", "home")):
                 sprite = _asset("active/ram-" + side + ".png", 350)
-                im.paste(sprite, (482 + 350 * i, 179), sprite)
+                im.paste(sprite, (482 + 350 * i, 140), sprite)
+    # Keep the invitation clear of both the action and typical 2:1 feed crops.
+    if kind == "site":
+        action = "EXPLORE THE LEAGUE →"
+    elif stamp.startswith("LIVE AT "):
+        action = "▶ JOIN THE MATCH" if card["kind"] == "finish" else "▶ WATCH LIVE"
+    elif stamp.startswith("FULL TIME"):
+        action = "▶ RELIVE THE MATCH" if editorial else "▶ WATCH REPLAY"
+    else:
+        action = "VIEW FIXTURE →"
+    d.rectangle((0, 524, 1200, 630), fill=INK)
+    d.line((38, 532, 1162, 532), fill="#515a53", width=2)
+    mono(38, 574, "botbowlbench.com", 25, 280, "#c0c8bf")
+    if kind == "finish":
+        mono(525, 574, f"{phase} · {headline.upper()}", 22, 400, PAPER, "mm")
+    width = round(d.textlength(action, font=_font(30, "SansMono"))) + 46
+    d.rectangle((1162 - width, 545, 1162, 602), fill=LIME)
+    mono(1162 - width // 2, 574, action, 30, width - 30, INK, "mm")
     out = BytesIO()
     im.save(out, "JPEG", quality=92, optimize=True)
     return out.getvalue()
