@@ -5,6 +5,32 @@ from PIL import Image
 from bench.card_art import render
 
 
+def test_card_footer(monkeypatch):
+    from PIL import ImageDraw
+
+    original = ImageDraw.ImageDraw.text
+    labels = []
+
+    def record(draw, xy, label, *args, **kwargs):
+        labels.append(label)
+        return original(draw, xy, label, *args, **kwargs)
+
+    monkeypatch.setattr(ImageDraw.ImageDraw, "text", record)
+    for kind, stamp, action in [
+        ("site", "", "EXPLORE THE LEAGUE →"),
+        ("scoreboard", "UP NEXT", "VIEW FIXTURE →"),
+        ("scoreboard", "LIVE AT 10:26 UTC / 30 DEC", "▶ WATCH LIVE"),
+        ("finish", "LIVE AT 10:26 UTC / 30 DEC", "▶ JOIN THE MATCH"),
+        ("finish", "FULL TIME / 30 DEC", "▶ WATCH REPLAY"),
+        ("report", "FULL TIME", "▶ RELIVE THE MATCH"),
+        ("scoreboard", "CANCELLED", "VIEW FIXTURE →"),
+    ]:
+        labels.clear()
+        image = Image.open(BytesIO(render(dict(kind=kind, stamp=stamp), [])))
+        assert "botbowlbench.com" in labels and action in labels
+        assert min(image.getpixel((1145, 555))[:2]) > 200
+
+
 def test_render_dimensions_and_jpeg_for_card_kinds():
     for kind in ("scoreboard", "finish", "report", "site"):
         data = render(
